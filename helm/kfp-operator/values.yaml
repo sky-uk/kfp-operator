@@ -107,6 +107,15 @@ runcompletionEventTrigger:
     server:
       # -- Port of the NATS server the run completion event trigger connects to
       port: 4222
+      host: "eventbus-jetstream-test-js-svc"
+    tls:
+      secretName: "my-secret-nats-server-secret"
+      tlsCertPath: "tls.crt"
+      caCertPath: "ca.crt"
+      privateKeyPath: "tls.key"
+    auth:
+      client:
+        secretName: "my-secret-nats-client-secret"
 
 statusFeedback:
   # -- Whether run completion eventing and status update feedback loop should be installed - defaults to `false`
