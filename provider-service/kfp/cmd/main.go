@@ -70,7 +70,12 @@ func main() {
 		panic(err)
 	}
 
-	resolvedPlatform, err := platform.ResolveAccelerators(ctx, k8sClient.Client, serviceConfig.ProviderName.Namespace, kfpProviderConfig.Parameters.Platform)
+	resolvedPlatform, err := platform.ResolveAccelerators(
+		ctx,
+		k8sClient.Client,
+		serviceConfig.ProviderName.Namespace,
+		kfpProviderConfig.Parameters.Platform,
+	)
 	if err != nil {
 		logger.Error(err, "failed to load accelerators", "provider", serviceConfig.ProviderName)
 		panic(err)
