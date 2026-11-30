@@ -3,22 +3,28 @@
 package provider
 
 import (
-	"encoding/json"
-
+	"github.com/kubeflow/pipelines/api/v2alpha1/go/pipelinespec"
 	"github.com/kubeflow/pipelines/kubernetes_platform/go/kubernetesplatform"
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 	"google.golang.org/protobuf/types/known/structpb"
 )
 
-func kubernetesPlatformSpec(executors map[string]any) string {
+func kubernetesPlatformSpec(executors map[string]map[string]any) *pipelinespec.PlatformSpec {
 	GinkgoHelper()
 
-	platformSpec, err := json.Marshal(map[string]any{
-		"platforms": map[string]any{"kubernetes": map[string]any{"deploymentSpec": map[string]any{"executors": executors}}},
-	})
-	Expect(err).ToNot(HaveOccurred())
-	return string(platformSpec)
+	executorStructs := map[string]*structpb.Struct{}
+	for executor, settings := range executors {
+		executorStruct, err := structpb.NewStruct(settings)
+		Expect(err).ToNot(HaveOccurred())
+		executorStructs[executor] = executorStruct
+	}
+
+	return &pipelinespec.PlatformSpec{
+		Platforms: map[string]*pipelinespec.SinglePlatformSpec{
+			"kubernetes": {DeploymentSpec: &pipelinespec.PlatformDeploymentConfig{Executors: executorStructs}},
+		},
+	}
 }
 
 var _ = Describe("Kubernetes executor settings", func() {
@@ -26,8 +32,8 @@ var _ = Describe("Kubernetes executor settings", func() {
 
 	Context("KubernetesExecutorConfig", func() {
 		It("reads settings under their JSON or proto names", func() {
-			pipelinePackage := trainingPipeline(nil, kubernetesPlatformSpec(map[string]any{
-				"exec-train": map[string]any{"nodeSelector": poolSelector, "active_deadline_seconds": "600"},
+			pipelinePackage := trainingPipeline(nil, kubernetesPlatformSpec(map[string]map[string]any{
+				"exec-train": {"nodeSelector": poolSelector, "active_deadline_seconds": "600"},
 			}))
 
 			settings, err := pipelinePackage.KubernetesExecutorConfig("exec-train")
@@ -38,8 +44,8 @@ var _ = Describe("Kubernetes executor settings", func() {
 		})
 
 		It("fails on settings that are not valid", func() {
-			pipelinePackage := trainingPipeline(nil, kubernetesPlatformSpec(map[string]any{
-				"exec-train": map[string]any{"activeDeadlineSeconds": "soon"},
+			pipelinePackage := trainingPipeline(nil, kubernetesPlatformSpec(map[string]map[string]any{
+				"exec-train": {"activeDeadlineSeconds": "soon"},
 			}))
 
 			_, err := pipelinePackage.KubernetesExecutorConfig("exec-train")
@@ -50,7 +56,7 @@ var _ = Describe("Kubernetes executor settings", func() {
 
 	Context("MergeKubernetesExecutorConfig", func() {
 		It("adds settings to an executor without any, creating the platform spec", func() {
-			pipelinePackage := trainingPipeline(nil, "")
+			pipelinePackage := trainingPipeline(nil, nil)
 
 			Expect(pipelinePackage.MergeKubernetesExecutorConfig("exec-train", &kubernetesplatform.KubernetesExecutorConfig{
 				ImagePullSecret:       []*kubernetesplatform.ImagePullSecret{{SecretName: "registry"}},
@@ -64,7 +70,7 @@ var _ = Describe("Kubernetes executor settings", func() {
 		})
 
 		It("changes nothing for settings with no fields set", func() {
-			pipelinePackage := trainingPipeline(nil, "")
+			pipelinePackage := trainingPipeline(nil, nil)
 
 			Expect(pipelinePackage.MergeKubernetesExecutorConfig("exec-train", &kubernetesplatform.KubernetesExecutorConfig{})).To(Succeed())
 
@@ -74,15 +80,15 @@ var _ = Describe("Kubernetes executor settings", func() {
 		It("keeps the executor's own settings and adds the list items it lacks, under either name", func() {
 			dedicated := map[string]any{"key": "dedicated", "operator": "Exists"}
 			registry := map[string]any{"secretName": "registry"}
-			pipelinePackage := trainingPipeline(nil, kubernetesPlatformSpec(map[string]any{
-				"exec-train": map[string]any{
+			pipelinePackage := trainingPipeline(nil, kubernetesPlatformSpec(map[string]map[string]any{
+				"exec-train": {
 					"node_selector":         poolSelector,
 					"activeDeadlineSeconds": "600",
 					"tolerations":           []any{dedicated},
 					"image_pull_secret":     []any{registry},
 					"futureSetting":         "enabled",
 				},
-				"exec-evaluate": map[string]any{"activeDeadlineSeconds": "600"},
+				"exec-evaluate": {"activeDeadlineSeconds": "600"},
 			}))
 
 			Expect(pipelinePackage.MergeKubernetesExecutorConfig("exec-train", &kubernetesplatform.KubernetesExecutorConfig{
@@ -103,8 +109,8 @@ var _ = Describe("Kubernetes executor settings", func() {
 		})
 
 		It("fails when a list field is not a list", func() {
-			pipelinePackage := trainingPipeline(nil, kubernetesPlatformSpec(map[string]any{
-				"exec-train": map[string]any{"image_pull_secret": "registry"},
+			pipelinePackage := trainingPipeline(nil, kubernetesPlatformSpec(map[string]map[string]any{
+				"exec-train": {"image_pull_secret": "registry"},
 			}))
 
 			err := pipelinePackage.MergeKubernetesExecutorConfig("exec-train", &kubernetesplatform.KubernetesExecutorConfig{
@@ -117,7 +123,7 @@ var _ = Describe("Kubernetes executor settings", func() {
 
 	Context("MergeKubernetesExecutorConfigIntoContainers", func() {
 		It("merges settings into every container executor and leaves other executors alone", func() {
-			pipelinePackage := gpuPipeline(map[string]map[string]any{"exec-train": nil, "exec-evaluate": nil}, "")
+			pipelinePackage := gpuPipeline(map[string]map[string]any{"exec-train": nil, "exec-evaluate": nil}, nil)
 			importer, err := structpb.NewValue(map[string]any{"importer": map[string]any{}})
 			Expect(err).ToNot(HaveOccurred())
 			nestedStruct(pipelinePackage.PipelineSpec.GetDeploymentSpec(), "executors").Fields["exec-import"] = importer
@@ -133,7 +139,7 @@ var _ = Describe("Kubernetes executor settings", func() {
 		})
 
 		It("changes nothing without settings", func() {
-			pipelinePackage := trainingPipeline(nil, "")
+			pipelinePackage := trainingPipeline(nil, nil)
 
 			Expect(pipelinePackage.MergeKubernetesExecutorConfigIntoContainers(nil)).To(Succeed())
 

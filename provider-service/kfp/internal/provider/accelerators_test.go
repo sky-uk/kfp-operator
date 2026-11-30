@@ -3,16 +3,15 @@
 package provider
 
 import (
-	"encoding/json"
-
+	"github.com/kubeflow/pipelines/api/v2alpha1/go/pipelinespec"
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
-	"github.com/sky-uk/kfp-operator/provider-service/base/pkg/server/resource"
 	"github.com/sky-uk/kfp-operator/provider-service/kfp/internal/config"
+	"google.golang.org/protobuf/types/known/structpb"
 	corev1 "k8s.io/api/core/v1"
 )
 
-func gpuPipeline(executorResources map[string]map[string]any, platformSpec string) *PipelinePackage {
+func gpuPipeline(executorResources map[string]map[string]any, platformSpec *pipelinespec.PlatformSpec) *PipelinePackage {
 	GinkgoHelper()
 
 	executors := map[string]any{}
@@ -23,24 +22,16 @@ func gpuPipeline(executorResources map[string]map[string]any, platformSpec strin
 		}
 		executors[executor] = map[string]any{"container": container}
 	}
-	pipelineSpec, err := json.Marshal(map[string]any{
-		"deploymentSpec": map[string]any{"executors": executors},
-		"pipelineInfo":   map[string]any{"name": "gpu"},
-		"root":           map[string]any{},
-		"schemaVersion":  "2.1.0",
-	})
+	deploymentSpec, err := structpb.NewStruct(map[string]any{"executors": executors})
 	Expect(err).ToNot(HaveOccurred())
 
-	compiled := string(pipelineSpec)
-	if platformSpec != "" {
-		compiled += "\n---\n" + platformSpec
+	return &PipelinePackage{
+		PipelineSpec: &pipelinespec.PipelineSpec{DeploymentSpec: deploymentSpec},
+		PlatformSpec: platformSpec,
 	}
-	pipelinePackage, err := ParsePipelinePackage(resource.CompiledPipeline(compiled))
-	Expect(err).ToNot(HaveOccurred())
-	return pipelinePackage
 }
 
-func trainingPipeline(resources map[string]any, platformSpec string) *PipelinePackage {
+func trainingPipeline(resources map[string]any, platformSpec *pipelinespec.PlatformSpec) *PipelinePackage {
 	GinkgoHelper()
 	return gpuPipeline(map[string]map[string]any{"exec-train": resources}, platformSpec)
 }
@@ -83,7 +74,7 @@ var _ = Describe("placeAccelerators", func() {
 
 	DescribeTable("rewrites the requested type and places the executor",
 		func(request map[string]any, expected map[string]any) {
-			pipelinePackage := trainingPipeline(map[string]any{"accelerator": request}, "")
+			pipelinePackage := trainingPipeline(map[string]any{"accelerator": request}, nil)
 
 			Expect(placeAccelerators(accelerators, pipelinePackage)).To(Succeed())
 
@@ -110,7 +101,7 @@ var _ = Describe("placeAccelerators", func() {
 			"exec-evaluate": acceleratorResources("nvidia-l4", "2"),
 			"exec-report":   {"cpuLimit": 2},
 			"exec-publish":  nil,
-		}, "")
+		}, nil)
 
 		Expect(placeAccelerators(accelerators, pipelinePackage)).To(Succeed())
 
@@ -130,7 +121,7 @@ var _ = Describe("placeAccelerators", func() {
 
 	DescribeTable("ignores requests the Kubeflow Pipelines driver does not act on",
 		func(request map[string]any) {
-			pipelinePackage := trainingPipeline(map[string]any{"accelerator": request}, "")
+			pipelinePackage := trainingPipeline(map[string]any{"accelerator": request}, nil)
 
 			Expect(placeAccelerators(accelerators, pipelinePackage)).To(Succeed())
 
@@ -142,8 +133,8 @@ var _ = Describe("placeAccelerators", func() {
 	)
 
 	It("keeps a node selector the pipeline sets and adds the tolerations", func() {
-		pipelinePackage := trainingPipeline(acceleratorResources("nvidia-t4", "1"), kubernetesPlatformSpec(map[string]any{
-			"exec-train": map[string]any{"nodeSelector": poolSelector},
+		pipelinePackage := trainingPipeline(acceleratorResources("nvidia-t4", "1"), kubernetesPlatformSpec(map[string]map[string]any{
+			"exec-train": {"nodeSelector": poolSelector},
 		}))
 
 		Expect(placeAccelerators(accelerators, pipelinePackage)).To(Succeed())
@@ -156,8 +147,8 @@ var _ = Describe("placeAccelerators", func() {
 	})
 
 	It("leaves a type that is not configured alone when the pipeline sets a node selector", func() {
-		pipelinePackage := trainingPipeline(acceleratorResources("nvidia.com/gpu", "1"), kubernetesPlatformSpec(map[string]any{
-			"exec-train": map[string]any{"nodeSelector": poolSelector},
+		pipelinePackage := trainingPipeline(acceleratorResources("nvidia.com/gpu", "1"), kubernetesPlatformSpec(map[string]map[string]any{
+			"exec-train": {"nodeSelector": poolSelector},
 		}))
 
 		Expect(placeAccelerators(accelerators, pipelinePackage)).To(Succeed())
@@ -168,7 +159,7 @@ var _ = Describe("placeAccelerators", func() {
 
 	DescribeTable("fails on a request it cannot place",
 		func(request map[string]any, expectedErr string) {
-			pipelinePackage := trainingPipeline(map[string]any{"accelerator": request}, "")
+			pipelinePackage := trainingPipeline(map[string]any{"accelerator": request}, nil)
 
 			Expect(placeAccelerators(accelerators, pipelinePackage)).To(MatchError(ContainSubstring(expectedErr)))
 		},
@@ -184,7 +175,7 @@ var _ = Describe("placeAccelerators", func() {
 	)
 
 	It("changes nothing without accelerators configured", func() {
-		pipelinePackage := trainingPipeline(acceleratorResources("nvidia-t4", "1"), "")
+		pipelinePackage := trainingPipeline(acceleratorResources("nvidia-t4", "1"), nil)
 
 		Expect(placeAccelerators(nil, pipelinePackage)).To(Succeed())
 
