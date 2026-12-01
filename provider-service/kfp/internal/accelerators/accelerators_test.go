@@ -1,6 +1,6 @@
 //go:build unit
 
-package platform
+package accelerators
 
 import (
 	"context"
@@ -20,7 +20,7 @@ import (
 	k8stesting "k8s.io/client-go/testing"
 )
 
-var _ = Describe("ResolveAccelerators", func() {
+var _ = Describe("Resolve", func() {
 	const namespace = "kfp-operator"
 	t4 := config.Accelerator{ResourceType: "nvidia.com/gpu", NodeSelector: map[string]string{"nvidia.com/gpu-type": "t4"}}
 	l4 := config.Accelerator{ResourceType: "nvidia.com/gpu", NodeSelector: map[string]string{"nvidia.com/gpu-type": "l4"}}
@@ -60,7 +60,7 @@ nvidia-l4:
 		return dynamicfake.NewSimpleDynamicClient(scheme, objects...)
 	}
 	resolve := func(platform config.Platform, objects ...runtime.Object) (config.Platform, error) {
-		return ResolveAccelerators(context.Background(), newClient(objects...), namespace, platform)
+		return Resolve(context.Background(), newClient(objects...), namespace, platform)
 	}
 
 	When("the platform has no acceleratorsFrom", func() {
@@ -286,7 +286,7 @@ nvidia-t4:
 						return true, nil, apierrors.NewForbidden(schema.GroupResource{Resource: "configmaps"}, "accelerators", errors.New("denied"))
 					})
 
-					resolved, err := ResolveAccelerators(context.Background(), client, namespace, platform)
+					resolved, err := Resolve(context.Background(), client, namespace, platform)
 
 					Expect(err).To(MatchError(ContainSubstring(`failed to get accelerators ConfigMap "accelerators"`)))
 					Expect(apierrors.IsForbidden(err)).To(BeTrue())

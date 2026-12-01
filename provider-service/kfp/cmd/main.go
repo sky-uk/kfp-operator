@@ -8,8 +8,8 @@ import (
 	"github.com/sky-uk/kfp-operator/provider-service/base/pkg"
 	"github.com/sky-uk/kfp-operator/provider-service/base/pkg/streams/sinks"
 	"github.com/sky-uk/kfp-operator/provider-service/base/pkg/streams/sources"
+	"github.com/sky-uk/kfp-operator/provider-service/kfp/internal/accelerators"
 	"github.com/sky-uk/kfp-operator/provider-service/kfp/internal/client"
-	"github.com/sky-uk/kfp-operator/provider-service/kfp/internal/platform"
 	"github.com/sky-uk/kfp-operator/provider-service/kfp/internal/runcompletion"
 	"os"
 	"os/signal"
@@ -70,7 +70,7 @@ func main() {
 		panic(err)
 	}
 
-	resolvedPlatform, err := platform.ResolveAccelerators(
+	resolvedPlatform, err := accelerators.Resolve(
 		ctx,
 		k8sClient.Client,
 		serviceConfig.ProviderName.Namespace,

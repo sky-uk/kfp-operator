@@ -1,6 +1,6 @@
 //go:build unit
 
-package platform
+package accelerators
 
 import (
 	"testing"
@@ -11,5 +11,5 @@ import (
 
 func TestUnitSuite(t *testing.T) {
 	RegisterFailHandler(Fail)
-	RunSpecs(t, "KFP Platform Unit Suite")
+	RunSpecs(t, "KFP Accelerators Unit Suite")
 }
