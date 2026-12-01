@@ -3,6 +3,7 @@
 package accelerators
 
 import (
+	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
 	corev1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
@@ -11,6 +12,7 @@ import (
 )
 
 func newFakeClient(objects ...runtime.Object) *dynamicfake.FakeDynamicClient {
+	GinkgoHelper()
 	scheme := runtime.NewScheme()
 	Expect(corev1.AddToScheme(scheme)).To(Succeed())
 	return dynamicfake.NewSimpleDynamicClient(scheme, objects...)
