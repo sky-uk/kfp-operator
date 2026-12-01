@@ -9,6 +9,7 @@ import (
 	"github.com/sky-uk/kfp-operator/provider-service/base/pkg/streams/sinks"
 	"github.com/sky-uk/kfp-operator/provider-service/base/pkg/streams/sources"
 	"github.com/sky-uk/kfp-operator/provider-service/kfp/internal/client"
+	"github.com/sky-uk/kfp-operator/provider-service/kfp/internal/platform"
 	"github.com/sky-uk/kfp-operator/provider-service/kfp/internal/runcompletion"
 	"os"
 	"os/signal"
@@ -69,10 +70,17 @@ func main() {
 		panic(err)
 	}
 
-	if err := kfpProviderConfig.Parameters.Platform.ResolveAccelerators(ctx, k8sClient.Client, serviceConfig.ProviderName.Namespace); err != nil {
+	resolvedPlatform, err := platform.ResolveAccelerators(
+		ctx,
+		k8sClient.Client,
+		serviceConfig.ProviderName.Namespace,
+		kfpProviderConfig.Parameters.Platform,
+	)
+	if err != nil {
 		logger.Error(err, "failed to load accelerators", "provider", serviceConfig.ProviderName)
 		panic(err)
 	}
+	kfpProviderConfig.Parameters.Platform = resolvedPlatform
 	logger.Info(fmt.Sprintf("loaded provider config: %+v", kfpProviderConfig), "provider", serviceConfig.ProviderName)
 
 	g, ctx := errgroup.WithContext(ctx)

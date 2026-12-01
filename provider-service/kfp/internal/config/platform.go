@@ -1,7 +1,6 @@
 package config
 
 import (
-	"context"
 	"encoding/json"
 	"fmt"
 
@@ -9,12 +8,6 @@ import (
 	"github.com/samber/lo"
 	"google.golang.org/protobuf/encoding/protojson"
 	corev1 "k8s.io/api/core/v1"
-	apierrors "k8s.io/apimachinery/pkg/api/errors"
-	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
-	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
-	"k8s.io/apimachinery/pkg/runtime/schema"
-	"k8s.io/client-go/dynamic"
-	"k8s.io/utils/ptr"
 	"sigs.k8s.io/yaml"
 )
 
@@ -22,8 +15,6 @@ const (
 	acceleratorsField     = "accelerators"
 	acceleratorsFromField = "acceleratorsFrom"
 )
-
-var configMapsResource = schema.GroupVersionResource{Version: "v1", Resource: "configmaps"}
 
 // Platform holds the settings the provider adds to pipeline executors.
 type Platform struct {
@@ -84,7 +75,7 @@ func (p *Platform) UnmarshalText(text []byte) error {
 		}
 		delete(fields, acceleratorsField)
 	}
-	if err := validateAccelerators(decoded.Accelerators); err != nil {
+	if err := decoded.Accelerators.Validate(); err != nil {
 		return fmt.Errorf("invalid platform: %w", err)
 	}
 	if source, isSet := fields[acceleratorsFromField]; isSet {
@@ -110,46 +101,9 @@ func (p *Platform) UnmarshalText(text []byte) error {
 	return nil
 }
 
-// ResolveAccelerators adds the accelerators from AcceleratorsFrom. Inline accelerators take precedence by type.
-func (p *Platform) ResolveAccelerators(ctx context.Context, client dynamic.Interface, namespace string) error {
-	if p.AcceleratorsFrom == nil {
-		return nil
-	}
-	ref := p.AcceleratorsFrom.ConfigMapKeyRef
-	optional := ptr.Deref(ref.Optional, false)
-
-	configMap, err := client.Resource(configMapsResource).Namespace(namespace).Get(ctx, ref.Name, metav1.GetOptions{})
-	if apierrors.IsNotFound(err) && optional {
-		return nil
-	}
-	if err != nil {
-		return fmt.Errorf("failed to get accelerators ConfigMap %q: %w", ref.Name, err)
-	}
-	data, _, err := unstructured.NestedStringMap(configMap.Object, "data")
-	if err != nil {
-		return fmt.Errorf("invalid accelerators ConfigMap %q: %w", ref.Name, err)
-	}
-	value, hasKey := data[ref.Key]
-	if !hasKey {
-		if optional {
-			return nil
-		}
-		return fmt.Errorf("accelerators ConfigMap %q has no key %q", ref.Name, ref.Key)
-	}
-
-	var accelerators Accelerators
-	if err := yaml.UnmarshalStrict([]byte(value), &accelerators); err != nil {
-		return fmt.Errorf("invalid accelerators in ConfigMap %q: %w", ref.Name, err)
-	}
-	if err := validateAccelerators(accelerators); err != nil {
-		return fmt.Errorf("invalid accelerators in ConfigMap %q: %w", ref.Name, err)
-	}
-	p.Accelerators = lo.Assign(accelerators, p.Accelerators)
-	return nil
-}
-
-func validateAccelerators(accelerators Accelerators) error {
-	if name, hasNoResourceType := lo.FindKeyBy(accelerators, func(_ string, accelerator Accelerator) bool {
+// Validate checks that every accelerator has a resourceType.
+func (a Accelerators) Validate() error {
+	if name, hasNoResourceType := lo.FindKeyBy(a, func(_ string, accelerator Accelerator) bool {
 		return accelerator.ResourceType == ""
 	}); hasNoResourceType {
 		return fmt.Errorf("accelerator %q has no resourceType", name)
