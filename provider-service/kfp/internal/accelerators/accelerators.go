@@ -1,4 +1,4 @@
-package platform
+package accelerators
 
 import (
 	"context"
@@ -7,41 +7,43 @@ import (
 	"github.com/samber/lo"
 	"github.com/sky-uk/kfp-operator/provider-service/kfp/internal/config"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
-	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
-	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
-	"k8s.io/apimachinery/pkg/runtime/schema"
 	"k8s.io/client-go/dynamic"
 	"k8s.io/utils/ptr"
 	"sigs.k8s.io/yaml"
 )
 
-var configMapsResource = schema.GroupVersionResource{Version: "v1", Resource: "configmaps"}
+// configMapReader reads the data of a ConfigMap.
+type configMapReader interface {
+	// Data returns the data of the named ConfigMap. The error satisfies
+	// apierrors.IsNotFound if the ConfigMap does not exist.
+	Data(ctx context.Context, name string) (map[string]string, error)
+}
 
-// ResolveAccelerators returns the platform with the accelerators from its
+// Resolve returns the platform with the accelerators from its
 // AcceleratorsFrom added. Inline accelerators take precedence by type. On
 // error it returns the zero Platform.
-func ResolveAccelerators(
+func Resolve(
 	ctx context.Context,
 	client dynamic.Interface,
 	namespace string,
 	platform config.Platform,
 ) (config.Platform, error) {
+	return resolve(ctx, newConfigMapReader(client, namespace), platform)
+}
+
+func resolve(ctx context.Context, reader configMapReader, platform config.Platform) (config.Platform, error) {
 	if platform.AcceleratorsFrom == nil {
 		return platform, nil
 	}
 	ref := platform.AcceleratorsFrom.ConfigMapKeyRef
 	optional := ptr.Deref(ref.Optional, false)
 
-	configMap, err := client.Resource(configMapsResource).Namespace(namespace).Get(ctx, ref.Name, metav1.GetOptions{})
+	data, err := reader.Data(ctx, ref.Name)
 	if apierrors.IsNotFound(err) && optional {
 		return platform, nil
 	}
 	if err != nil {
-		return config.Platform{}, fmt.Errorf("failed to get accelerators ConfigMap %q: %w", ref.Name, err)
-	}
-	data, _, err := unstructured.NestedStringMap(configMap.Object, "data")
-	if err != nil {
-		return config.Platform{}, fmt.Errorf("invalid accelerators ConfigMap %q: %w", ref.Name, err)
+		return config.Platform{}, err
 	}
 	value, hasKey := data[ref.Key]
 	if !hasKey {
