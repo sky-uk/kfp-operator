@@ -60,8 +60,21 @@ decoupled-test: manifests generate ## Run decoupled acceptance tests
 	$(MAKE) -C provider-service decoupled-test
 
 ARGO_VERSION=$(shell sed -n 's/[^ tab]*github.com\/argoproj\/argo-workflows\/v3 \(v[.0-9]*\)[^.0-9]*/\1/p' <go.mod)
-integration-test-up: ## Spin up a minikube cluster for integration tests
-	minikube start -p kfp-operator-tests --registry-mirror="https://mirror.gcr.io"
+
+# Cluster used for integration tests. Supported: minikube (default), kind
+# e.g. make integration-test-all CLUSTER_TOOL=kind
+CLUSTER_TOOL ?= minikube
+CLUSTER_NAME ?= kfp-operator-tests
+STUB_IMAGES = kfp-operator-stub-compiler kfp-operator-stub-provider-service
+
+integration-test-cluster-minikube:
+	minikube start -p $(CLUSTER_NAME) --registry-mirror="https://mirror.gcr.io"
+
+integration-test-cluster-kind:
+	kind get clusters | grep -qx $(CLUSTER_NAME) || kind create cluster --name $(CLUSTER_NAME) --wait 5m
+	kind export kubeconfig --name $(CLUSTER_NAME)
+
+integration-test-up: integration-test-cluster-$(CLUSTER_TOOL) ## Spin up a cluster (CLUSTER_TOOL=minikube|kind) for integration tests
 	# Install Argo
 	kubectl create namespace argo --dry-run=client -o yaml | kubectl apply -f -
 	kubectl apply -n argo -f https://github.com/argoproj/argo-workflows/releases/download/${ARGO_VERSION}/quick-start-postgres.yaml
@@ -78,10 +91,19 @@ integration-test-up: ## Spin up a minikube cluster for integration tests
 	# Proxy K8s API
 	nohup kubectl proxy --port=8080 > /dev/null 2>&1 & echo $$! > config/testing/pids
 
-integration-test: manifests generate helm-cmd yq ## Run integration tests
-	eval $$(minikube -p kfp-operator-tests docker-env) && \
+# minikube builds straight into the cluster's docker daemon
+integration-test-images-minikube:
+	eval $$(minikube -p $(CLUSTER_NAME) docker-env) && \
 	$(MAKE) -C compilers/stub docker-build && \
-	$(MAKE) -C provider-service/stub docker-build && \
+	$(MAKE) -C provider-service/stub docker-build
+
+# kind builds for the host architecture (avoids emulation) and loads the images into the nodes
+integration-test-images-kind:
+	$(MAKE) -C compilers/stub docker-build GOARCH=$(shell go env GOARCH)
+	$(MAKE) -C provider-service/stub docker-build GOARCH=$(shell go env GOARCH)
+	kind load docker-image $(STUB_IMAGES) --name $(CLUSTER_NAME)
+
+integration-test: manifests generate helm-cmd yq integration-test-images-$(CLUSTER_TOOL) ## Run integration tests
 	kubectl apply -n argo -f config/testing/provider-deployment.yaml
 	kubectl wait -n argo deployment/provider-test --for condition=available --timeout=5m
 	kubectl apply -n argo -f config/testing/provider-service.yaml
@@ -90,9 +112,15 @@ integration-test: manifests generate helm-cmd yq ## Run integration tests
  		kubectl apply -f -
 	go test ./controllers/pipelines/internal/workflowfactory/... -tags=integration --timeout 20m
 
-integration-test-down: ## Tear down the minikube cluster
+integration-test-down-minikube:
+	minikube delete -p $(CLUSTER_NAME)
+
+integration-test-down-kind:
+	kind delete cluster --name $(CLUSTER_NAME)
+
+integration-test-down: ## Tear down the integration test cluster
 	(cat config/testing/pids | xargs kill) || true
-	minikube delete -p kfp-operator-tests
+	$(MAKE) integration-test-down-$(CLUSTER_TOOL)
 
 unit-test: manifests generate ## Run unit tests
 	go test ./... -tags=unit
