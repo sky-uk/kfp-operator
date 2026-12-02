@@ -8,31 +8,19 @@ import (
 
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
-	corev1 "k8s.io/api/core/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
-	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/apimachinery/pkg/runtime/schema"
-	dynamicfake "k8s.io/client-go/dynamic/fake"
 	k8stesting "k8s.io/client-go/testing"
 )
 
 var _ = Describe("dynamicConfigMapReader", func() {
 	const namespace = "kfp-operator"
 
-	newClient := func(objects ...runtime.Object) *dynamicfake.FakeDynamicClient {
-		scheme := runtime.NewScheme()
-		Expect(corev1.AddToScheme(scheme)).To(Succeed())
-		return dynamicfake.NewSimpleDynamicClient(scheme, objects...)
-	}
-	configMap := func(namespace string, data map[string]string) *corev1.ConfigMap {
-		return &corev1.ConfigMap{ObjectMeta: metav1.ObjectMeta{Name: "accelerators", Namespace: namespace}, Data: data}
-	}
-
 	When("the ConfigMap exists", func() {
 		It("returns its data", func() {
-			reader := newConfigMapReader(newClient(configMap(namespace, map[string]string{"accelerators.yaml": "nvidia-t4: {}"})), namespace)
+			reader := newConfigMapReader(newFakeClient(configMapWith("accelerators", namespace, map[string]string{"accelerators.yaml": "nvidia-t4: {}"})), namespace)
 
 			data, err := reader.Data(context.Background(), "accelerators")
 
@@ -41,9 +29,23 @@ var _ = Describe("dynamicConfigMapReader", func() {
 		})
 	})
 
+	When("several ConfigMaps exist", func() {
+		It("returns the data of the named one", func() {
+			reader := newConfigMapReader(newFakeClient(
+				configMapWith("other", namespace, map[string]string{"accelerators.yaml": "other"}),
+				configMapWith("accelerators", namespace, map[string]string{"accelerators.yaml": "named"}),
+			), namespace)
+
+			data, err := reader.Data(context.Background(), "accelerators")
+
+			Expect(err).ToNot(HaveOccurred())
+			Expect(data).To(Equal(map[string]string{"accelerators.yaml": "named"}))
+		})
+	})
+
 	When("the ConfigMap has no data", func() {
 		It("returns no data", func() {
-			reader := newConfigMapReader(newClient(configMap(namespace, nil)), namespace)
+			reader := newConfigMapReader(newFakeClient(configMapWith("accelerators", namespace, nil)), namespace)
 
 			data, err := reader.Data(context.Background(), "accelerators")
 
@@ -54,7 +56,7 @@ var _ = Describe("dynamicConfigMapReader", func() {
 
 	When("the ConfigMap does not exist", func() {
 		It("fails with a not found error", func() {
-			reader := newConfigMapReader(newClient(), namespace)
+			reader := newConfigMapReader(newFakeClient(), namespace)
 
 			data, err := reader.Data(context.Background(), "accelerators")
 
@@ -66,7 +68,7 @@ var _ = Describe("dynamicConfigMapReader", func() {
 
 	When("the ConfigMap is in another namespace", func() {
 		It("fails with a not found error", func() {
-			reader := newConfigMapReader(newClient(configMap("other", map[string]string{"accelerators.yaml": "nvidia-t4: {}"})), namespace)
+			reader := newConfigMapReader(newFakeClient(configMapWith("accelerators", "other", map[string]string{"accelerators.yaml": "nvidia-t4: {}"})), namespace)
 
 			_, err := reader.Data(context.Background(), "accelerators")
 
@@ -76,7 +78,7 @@ var _ = Describe("dynamicConfigMapReader", func() {
 
 	When("getting the ConfigMap fails for a reason other than not found", func() {
 		It("fails with that error", func() {
-			client := newClient()
+			client := newFakeClient()
 			client.PrependReactor("get", "configmaps", func(k8stesting.Action) (bool, runtime.Object, error) {
 				return true, nil, apierrors.NewForbidden(schema.GroupResource{Resource: "configmaps"}, "accelerators", errors.New("denied"))
 			})
@@ -98,7 +100,7 @@ var _ = Describe("dynamicConfigMapReader", func() {
 				"metadata":   map[string]any{"name": "accelerators", "namespace": namespace},
 				"data":       map[string]any{"accelerators.yaml": int64(1)},
 			}}
-			reader := newConfigMapReader(newClient(malformed), namespace)
+			reader := newConfigMapReader(newFakeClient(malformed), namespace)
 
 			data, err := reader.Data(context.Background(), "accelerators")
 
