@@ -11,4 +11,4 @@ modules:
     directory: /
     pipelineShape: buildOnly
 
-defaultTaskExecution: 'make ${phase}'
+defaultTaskExecution: 'make ${phase} CLUSTER_TOOL=kind'
