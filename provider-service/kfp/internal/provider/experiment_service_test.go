@@ -44,20 +44,20 @@ var _ = Describe("NewExperimentService", func() {
 	It("pins the request namespace to the provider namespace in multi-user mode", func() {
 		svc, err := NewExperimentService(conn, true, providerNamespace)
 		Expect(err).ToNot(HaveOccurred())
-		Expect(svc.(*DefaultExperimentService).requestNamespace).To(Equal(providerNamespace))
+		Expect(svc.requestNamespace).To(Equal(providerNamespace))
 	})
 
 	It("leaves the request namespace empty in single-user mode", func() {
 		svc, err := NewExperimentService(conn, false, providerNamespace)
 		Expect(err).ToNot(HaveOccurred())
-		Expect(svc.(*DefaultExperimentService).requestNamespace).To(BeEmpty())
+		Expect(svc.requestNamespace).To(BeEmpty())
 	})
 })
 
 var _ = Describe("DefaultExperimentService", func() {
 	var (
 		mockClient        mocks.MockExperimentServiceClient
-		experimentService ExperimentService
+		experimentService *DefaultExperimentService
 		nsn               = common.NamespacedName{
 			Name:      "name",
 			Namespace: "namespace",

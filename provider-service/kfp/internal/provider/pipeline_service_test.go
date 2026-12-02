@@ -24,7 +24,7 @@ var _ = Describe("PipelineService", func() {
 
 	var (
 		mockClient      mocks.MockPipelineServiceClient
-		pipelineService PipelineService
+		pipelineService *DefaultPipelineService
 		ctx             = context.Background()
 	)
 

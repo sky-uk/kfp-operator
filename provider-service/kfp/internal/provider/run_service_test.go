@@ -26,7 +26,7 @@ var _ = Describe("RunService", func() {
 	var (
 		mockClient   mocks.MockRunServiceClient
 		mockLabelGen mocks.MockLabelGen
-		runService   RunService
+		runService   DefaultRunService
 		rd           = testutil.RandomRunDefinition()
 		ctx          = context.Background()
 	)

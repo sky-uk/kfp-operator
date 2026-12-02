@@ -14,16 +14,6 @@ import (
 	"google.golang.org/protobuf/types/known/structpb"
 )
 
-type RunService interface {
-	CreateRun(
-		ctx context.Context,
-		rd base.RunDefinition,
-		pipelineId string,
-		pipelineVersionId string,
-		experimentId string,
-	) (string, error)
-}
-
 type runCreator interface {
 	CreateRun(
 		ctx context.Context,
@@ -42,7 +32,7 @@ func NewRunService(
 	conn *grpc.ClientConn,
 	labelGenerator label.LabelGen,
 	pipelineRootStorage string,
-) (RunService, error) {
+) (*DefaultRunService, error) {
 	if conn == nil {
 		return nil, fmt.Errorf(
 			"no gRPC connection was provided to start run service",

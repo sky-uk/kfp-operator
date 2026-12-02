@@ -24,14 +24,6 @@ func (m *MockRecurringRunService) CreateRecurringRun(
 	return args.String(0), args.Error(1)
 }
 
-func (m *MockRecurringRunService) GetRecurringRun(
-	_ context.Context,
-	id string,
-) (string, error) {
-	args := m.Called(id)
-	return args.String(0), args.Error(1)
-}
-
 func (m *MockRecurringRunService) DeleteRecurringRun(
 	_ context.Context,
 	id string,

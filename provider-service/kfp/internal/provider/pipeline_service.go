@@ -12,13 +12,6 @@ import (
 	"google.golang.org/protobuf/types/known/emptypb"
 )
 
-type PipelineService interface {
-	DeletePipeline(ctx context.Context, id string) error
-	DeletePipelineVersions(ctx context.Context, id string) error
-	PipelineIdForDisplayName(ctx context.Context, pipelineName string) (string, error)
-	PipelineVersionIdForDisplayName(ctx context.Context, versionName string, pipelineId string) (string, error)
-}
-
 type pipelineServiceClient interface {
 	DeletePipeline(
 		ctx context.Context,
@@ -51,7 +44,7 @@ type DefaultPipelineService struct {
 
 func NewPipelineService(
 	conn *grpc.ClientConn,
-) (PipelineService, error) {
+) (*DefaultPipelineService, error) {
 	if conn == nil {
 		return nil, fmt.Errorf(
 			"no gRPC connection was provided to start pipeline service",

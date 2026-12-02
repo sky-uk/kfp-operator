@@ -13,18 +13,6 @@ import (
 	"google.golang.org/protobuf/types/known/emptypb"
 )
 
-type ExperimentService interface {
-	CreateExperiment(
-		ctx context.Context,
-		experiment common.NamespacedName,
-		description string,
-	) (string, error)
-
-	DeleteExperiment(ctx context.Context, id string) error
-
-	ExperimentIdByDisplayName(ctx context.Context, experiment common.NamespacedName) (string, error)
-}
-
 type experimentServiceClient interface {
 	CreateExperiment(
 		ctx context.Context,
@@ -53,7 +41,7 @@ type DefaultExperimentService struct {
 	requestNamespace string
 }
 
-// NewExperimentService returns an ExperimentService backed by the KFP gRPC API.
+// NewExperimentService returns a DefaultExperimentService backed by the KFP gRPC API.
 //
 // The namespace sent on experiment requests is fixed for the lifetime of the
 // service. KFP multi-user mode requires every experiment request to be scoped
@@ -63,7 +51,7 @@ func NewExperimentService(
 	conn *grpc.ClientConn,
 	multiUserMode bool,
 	providerNamespace string,
-) (ExperimentService, error) {
+) (*DefaultExperimentService, error) {
 	if conn == nil {
 		return nil, errors.New(
 			"no gRPC connection was provided to start experiment service",
