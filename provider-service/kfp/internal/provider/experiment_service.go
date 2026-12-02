@@ -8,9 +8,9 @@ import (
 	"github.com/kubeflow/pipelines/backend/api/v2beta1/go_client"
 	"github.com/sky-uk/kfp-operator/pkg/common"
 	"github.com/sky-uk/kfp-operator/provider-service/base/pkg/util"
-	"github.com/sky-uk/kfp-operator/provider-service/kfp/internal/client"
 	kfpUtil "github.com/sky-uk/kfp-operator/provider-service/kfp/internal/util"
 	"google.golang.org/grpc"
+	"google.golang.org/protobuf/types/known/emptypb"
 )
 
 type ExperimentService interface {
@@ -25,8 +25,28 @@ type ExperimentService interface {
 	ExperimentIdByDisplayName(ctx context.Context, experiment common.NamespacedName) (string, error)
 }
 
+type experimentServiceClient interface {
+	CreateExperiment(
+		ctx context.Context,
+		in *go_client.CreateExperimentRequest,
+		opts ...grpc.CallOption,
+	) (*go_client.Experiment, error)
+
+	ListExperiments(
+		ctx context.Context,
+		in *go_client.ListExperimentsRequest,
+		opts ...grpc.CallOption,
+	) (*go_client.ListExperimentsResponse, error)
+
+	DeleteExperiment(
+		ctx context.Context,
+		in *go_client.DeleteExperimentRequest,
+		opts ...grpc.CallOption,
+	) (*emptypb.Empty, error)
+}
+
 type DefaultExperimentService struct {
-	client        client.ExperimentServiceClient
+	client        experimentServiceClient
 	multiUserMode bool
 	// requestNamespace scopes experiment requests to a KFP namespace: the
 	// provider namespace in multi-user mode, empty in single-user mode.

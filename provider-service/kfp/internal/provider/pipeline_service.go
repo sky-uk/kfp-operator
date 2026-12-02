@@ -5,11 +5,11 @@ import (
 	"fmt"
 
 	"github.com/kubeflow/pipelines/backend/api/v2beta1/go_client"
-	"github.com/sky-uk/kfp-operator/provider-service/kfp/internal/client"
 	"github.com/sky-uk/kfp-operator/provider-service/kfp/internal/util"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
+	"google.golang.org/protobuf/types/known/emptypb"
 )
 
 type PipelineService interface {
@@ -19,8 +19,34 @@ type PipelineService interface {
 	PipelineVersionIdForDisplayName(ctx context.Context, versionName string, pipelineId string) (string, error)
 }
 
+type pipelineServiceClient interface {
+	DeletePipeline(
+		ctx context.Context,
+		in *go_client.DeletePipelineRequest,
+		opts ...grpc.CallOption,
+	) (*emptypb.Empty, error)
+
+	ListPipelines(
+		ctx context.Context,
+		in *go_client.ListPipelinesRequest,
+		opts ...grpc.CallOption,
+	) (*go_client.ListPipelinesResponse, error)
+
+	ListPipelineVersions(
+		ctx context.Context,
+		in *go_client.ListPipelineVersionsRequest,
+		opts ...grpc.CallOption,
+	) (*go_client.ListPipelineVersionsResponse, error)
+
+	DeletePipelineVersion(
+		ctx context.Context,
+		in *go_client.DeletePipelineVersionRequest,
+		opts ...grpc.CallOption,
+	) (*emptypb.Empty, error)
+}
+
 type DefaultPipelineService struct {
-	client client.PipelineServiceClient
+	client pipelineServiceClient
 }
 
 func NewPipelineService(
