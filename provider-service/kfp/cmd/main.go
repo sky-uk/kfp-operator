@@ -80,14 +80,14 @@ func main() {
 		logger.Error(err, "failed to load accelerators", "provider", serviceConfig.ProviderName)
 		panic(err)
 	}
-	kfpProviderConfig.Parameters.Platform = resolvedPlatform
 	logger.Info(fmt.Sprintf("loaded provider config: %+v", kfpProviderConfig), "provider", serviceConfig.ProviderName)
+	logger.Info(fmt.Sprintf("resolved platform: %+v", resolvedPlatform), "provider", serviceConfig.ProviderName)
 
 	g, ctx := errgroup.WithContext(ctx)
 
 	g.Go(
 		func() error {
-			provider, err := kfp.NewKfpProvider(kfpProviderConfig)
+			provider, err := kfp.NewKfpProvider(kfpProviderConfig, kfp.NewDefaultPlatformService(resolvedPlatform))
 			if err != nil {
 				return fmt.Errorf("failed to create provider: %w", err)
 			}

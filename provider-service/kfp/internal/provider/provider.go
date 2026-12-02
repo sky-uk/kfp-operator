@@ -19,6 +19,11 @@ import (
 	"sigs.k8s.io/yaml"
 )
 
+// platformService adds the Provider's platform settings to a compiled pipeline.
+type platformService interface {
+	Apply(resource.CompiledPipeline) (resource.CompiledPipeline, error)
+}
+
 type KfpProvider struct {
 	config                *config.Config
 	pipelineUploadService PipelineUploadService
@@ -27,10 +32,10 @@ type KfpProvider struct {
 	recurringRunService   RecurringRunService
 	experimentService     ExperimentService
 	labelService          LabelService
-	platformService       PlatformService
+	platformService       platformService
 }
 
-func NewKfpProvider(cfg *config.Config) (*KfpProvider, error) {
+func NewKfpProvider(cfg *config.Config, platformSvc platformService) (*KfpProvider, error) {
 	tokenSource, err := client.MultiUserTokenSource(*cfg)
 	if err != nil {
 		return nil, err
@@ -87,8 +92,6 @@ func NewKfpProvider(cfg *config.Config) (*KfpProvider, error) {
 
 	labelService := NewDefaultLabelService()
 
-	platformService := NewDefaultPlatformService(cfg.Parameters.Platform)
-
 	return &KfpProvider{
 		config:                cfg,
 		pipelineUploadService: pipelineUploadService,
@@ -97,7 +100,7 @@ func NewKfpProvider(cfg *config.Config) (*KfpProvider, error) {
 		recurringRunService:   recurringRunService,
 		experimentService:     experimentService,
 		labelService:          labelService,
-		platformService:       platformService,
+		platformService:       platformSvc,
 	}, nil
 }
 
