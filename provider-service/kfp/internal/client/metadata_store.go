@@ -23,8 +23,34 @@ const (
 	DisplayName                = "display_name"
 )
 
+type metadataStoreServiceClient interface {
+	GetContextByTypeAndName(
+		ctx context.Context,
+		in *ml_metadata.GetContextByTypeAndNameRequest,
+		opts ...grpc.CallOption,
+	) (*ml_metadata.GetContextByTypeAndNameResponse, error)
+
+	GetExecutionsByContext(
+		ctx context.Context,
+		in *ml_metadata.GetExecutionsByContextRequest,
+		opts ...grpc.CallOption,
+	) (*ml_metadata.GetExecutionsByContextResponse, error)
+
+	GetArtifactsByID(
+		ctx context.Context,
+		in *ml_metadata.GetArtifactsByIDRequest,
+		opts ...grpc.CallOption,
+	) (*ml_metadata.GetArtifactsByIDResponse, error)
+
+	GetEventsByExecutionIDs(
+		ctx context.Context,
+		in *ml_metadata.GetEventsByExecutionIDsRequest,
+		opts ...grpc.CallOption,
+	) (*ml_metadata.GetEventsByExecutionIDsResponse, error)
+}
+
 type GrpcMetadataStore struct {
-	MetadataStoreServiceClient MetadataStoreServiceClient
+	metadataStoreServiceClient metadataStoreServiceClient
 }
 
 func (gms *GrpcMetadataStore) GetArtifactsForRun(
@@ -33,7 +59,7 @@ func (gms *GrpcMetadataStore) GetArtifactsForRun(
 ) ([]common.PipelineComponent, error) {
 	// Resolve run context
 	typeName := PipelineRunTypeName
-	ctxResp, err := gms.MetadataStoreServiceClient.GetContextByTypeAndName(ctx,
+	ctxResp, err := gms.metadataStoreServiceClient.GetContextByTypeAndName(ctx,
 		&ml_metadata.GetContextByTypeAndNameRequest{TypeName: &typeName, ContextName: &runId})
 	if err != nil {
 		return nil, err
@@ -45,7 +71,7 @@ func (gms *GrpcMetadataStore) GetArtifactsForRun(
 	}
 
 	// Fetch executions for the context
-	execResp, err := gms.MetadataStoreServiceClient.GetExecutionsByContext(ctx,
+	execResp, err := gms.metadataStoreServiceClient.GetExecutionsByContext(ctx,
 		&ml_metadata.GetExecutionsByContextRequest{ContextId: contextForRun.Id})
 	if err != nil {
 		return nil, err
@@ -54,7 +80,7 @@ func (gms *GrpcMetadataStore) GetArtifactsForRun(
 	execIDs := lo.Map(executions, func(e *ml_metadata.Execution, _ int) int64 { return e.GetId() })
 
 	// Fetch events and their exported artifactIds for those executions
-	eventsResp, err := gms.MetadataStoreServiceClient.GetEventsByExecutionIDs(ctx,
+	eventsResp, err := gms.metadataStoreServiceClient.GetEventsByExecutionIDs(ctx,
 		&ml_metadata.GetEventsByExecutionIDsRequest{ExecutionIds: execIDs})
 	if err != nil {
 		return nil, err
@@ -75,7 +101,7 @@ func (gms *GrpcMetadataStore) GetArtifactsForRun(
 	}
 
 	// Fetch artifacts by the ids
-	artsResp, err := gms.MetadataStoreServiceClient.GetArtifactsByID(ctx,
+	artsResp, err := gms.metadataStoreServiceClient.GetArtifactsByID(ctx,
 		&ml_metadata.GetArtifactsByIDRequest{ArtifactIds: allArtifactIDs})
 	if err != nil {
 		return nil, err
@@ -158,6 +184,6 @@ func ConnectToMetadataStore(address string) (*GrpcMetadataStore, error) {
 	}
 
 	return &GrpcMetadataStore{
-		MetadataStoreServiceClient: ml_metadata.NewMetadataStoreServiceClient(conn),
+		metadataStoreServiceClient: ml_metadata.NewMetadataStoreServiceClient(conn),
 	}, nil
 }

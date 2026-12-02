@@ -10,7 +10,6 @@ import (
 	"github.com/sky-uk/kfp-operator/provider-service/base/pkg/util"
 
 	"github.com/kubeflow/pipelines/backend/api/v2beta1/go_client"
-	"github.com/sky-uk/kfp-operator/provider-service/kfp/internal/client"
 	"google.golang.org/grpc"
 	"google.golang.org/protobuf/types/known/structpb"
 )
@@ -25,8 +24,16 @@ type RunService interface {
 	) (string, error)
 }
 
+type runCreator interface {
+	CreateRun(
+		ctx context.Context,
+		in *go_client.CreateRunRequest,
+		opts ...grpc.CallOption,
+	) (*go_client.Run, error)
+}
+
 type DefaultRunService struct {
-	client              client.RunServiceClient
+	client              runCreator
 	labelGenerator      label.LabelGen
 	pipelineRootStorage string
 }

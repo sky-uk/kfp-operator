@@ -9,7 +9,6 @@ import (
 	"github.com/go-openapi/strfmt"
 	"github.com/kubeflow/pipelines/backend/api/v2beta1/go_http_client/pipeline_upload_client"
 	"github.com/kubeflow/pipelines/backend/api/v2beta1/go_http_client/pipeline_upload_client/pipeline_upload_service"
-	"github.com/sky-uk/kfp-operator/provider-service/kfp/internal/client"
 )
 
 type PipelineUploadService interface {
@@ -27,12 +26,26 @@ type PipelineUploadService interface {
 	) error
 }
 
+type pipelineUploadClient interface {
+	UploadPipeline(
+		params *pipeline_upload_service.UploadPipelineParams,
+		authInfo runtime.ClientAuthInfoWriter,
+		o ...pipeline_upload_service.ClientOption,
+	) (*pipeline_upload_service.UploadPipelineOK, error)
+
+	UploadPipelineVersion(
+		params *pipeline_upload_service.UploadPipelineVersionParams,
+		authInfo runtime.ClientAuthInfoWriter,
+		o ...pipeline_upload_service.ClientOption,
+	) (*pipeline_upload_service.UploadPipelineVersionOK, error)
+}
+
 type DefaultPipelineUploadService struct {
 	// There is no gRPC client equivalent to the http client. The gRPC pipeline
 	// service has similar methods (CreatePipeline, CreatePipelineVersion), but
 	// require a URL to an already uploaded file rather than actually uploading
 	// a file for the user.
-	pipelineUploadService client.PipelineUploadService
+	pipelineUploadService pipelineUploadClient
 	// authInfo attaches the bearer token to upload requests, or is nil to
 	// send no credentials.
 	authInfo runtime.ClientAuthInfoWriter

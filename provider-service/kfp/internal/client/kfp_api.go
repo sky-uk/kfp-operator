@@ -18,14 +18,22 @@ import (
 	"github.com/kubeflow/pipelines/backend/api/v2beta1/go_client"
 )
 
+type runGetter interface {
+	GetRun(
+		ctx context.Context,
+		in *go_client.GetRunRequest,
+		opts ...grpc.CallOption,
+	) (*go_client.Run, error)
+}
+
 type GrpcKfpApi struct {
-	RunServiceClient
+	runGetter runGetter
 }
 
 func (gka *GrpcKfpApi) GetResourceReferences(ctx context.Context, runId string) (resource.References, error) {
 	resourceReferences := resource.References{}
 
-	run, err := gka.RunServiceClient.GetRun(ctx, &go_client.GetRunRequest{RunId: runId})
+	run, err := gka.runGetter.GetRun(ctx, &go_client.GetRunRequest{RunId: runId})
 	if err != nil {
 		return resource.References{}, err
 	}
@@ -91,7 +99,7 @@ func CreateKfpApi(ctx context.Context, cfg config.Config) (*GrpcKfpApi, error) {
 	}
 
 	return &GrpcKfpApi{
-		RunServiceClient: go_client.NewRunServiceClient(conn),
+		runGetter: go_client.NewRunServiceClient(conn),
 	}, nil
 }
 

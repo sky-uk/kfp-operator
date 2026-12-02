@@ -24,7 +24,7 @@ var _ = Context("gRPC Metadata Store", func() {
 	BeforeEach(func() {
 		mockMetadataStoreServiceClient = mocks.MockMetadataStoreServiceClient{}
 		store = GrpcMetadataStore{
-			MetadataStoreServiceClient: &mockMetadataStoreServiceClient,
+			metadataStoreServiceClient: &mockMetadataStoreServiceClient,
 		}
 	})
 

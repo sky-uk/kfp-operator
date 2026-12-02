@@ -8,10 +8,10 @@ import (
 	"github.com/sky-uk/kfp-operator/pkg/providers/base"
 	"github.com/sky-uk/kfp-operator/provider-service/base/pkg/label"
 	"github.com/sky-uk/kfp-operator/provider-service/base/pkg/util"
-	"github.com/sky-uk/kfp-operator/provider-service/kfp/internal/client"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
+	"google.golang.org/protobuf/types/known/emptypb"
 	"google.golang.org/protobuf/types/known/structpb"
 	"google.golang.org/protobuf/types/known/timestamppb"
 )
@@ -28,8 +28,28 @@ type RecurringRunService interface {
 	DeleteRecurringRun(ctx context.Context, id string) error
 }
 
+type recurringRunServiceClient interface {
+	CreateRecurringRun(
+		ctx context.Context,
+		in *go_client.CreateRecurringRunRequest,
+		opts ...grpc.CallOption,
+	) (*go_client.RecurringRun, error)
+
+	GetRecurringRun(
+		ctx context.Context,
+		in *go_client.GetRecurringRunRequest,
+		opts ...grpc.CallOption,
+	) (*go_client.RecurringRun, error)
+
+	DeleteRecurringRun(
+		ctx context.Context,
+		in *go_client.DeleteRecurringRunRequest,
+		opts ...grpc.CallOption,
+	) (*emptypb.Empty, error)
+}
+
 type DefaultRecurringRunService struct {
-	client              client.RecurringRunServiceClient
+	client              recurringRunServiceClient
 	labelGenerator      label.LabelGen
 	pipelineRootStorage string
 }

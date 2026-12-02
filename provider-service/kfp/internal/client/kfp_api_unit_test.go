@@ -29,7 +29,7 @@ var _ = Context("KFP API", func() {
 	BeforeEach(func() {
 		mockRunServiceClient = mocks.MockRunServiceClient{}
 		kfpApi = GrpcKfpApi{
-			RunServiceClient: &mockRunServiceClient,
+			runGetter: &mockRunServiceClient,
 		}
 		runId = common.RandomString()
 	})
