@@ -8,18 +8,14 @@ import (
 	"google.golang.org/protobuf/proto"
 )
 
-// PlatformService adds the Provider's platform settings to a compiled pipeline.
-type PlatformService interface {
-	Apply(resource.CompiledPipeline) (resource.CompiledPipeline, error)
-}
-
-// DefaultPlatformService is the default PlatformService implementation. It
-// places accelerators and merges Kubernetes executor settings into the pipeline.
+// DefaultPlatformService adds the Provider's platform settings to a compiled
+// pipeline. It places accelerators and merges Kubernetes executor settings into
+// the pipeline.
 type DefaultPlatformService struct {
 	platform config.Platform
 }
 
-var _ PlatformService = DefaultPlatformService{}
+var _ platformService = DefaultPlatformService{}
 
 // NewDefaultPlatformService returns a DefaultPlatformService for the given platform settings.
 func NewDefaultPlatformService(platform config.Platform) DefaultPlatformService {

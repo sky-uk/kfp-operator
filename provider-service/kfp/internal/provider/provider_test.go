@@ -670,30 +670,27 @@ var _ = Describe("NewKfpProvider", func() {
 					KfpMultiUserMode: true,
 				},
 			}
-			provider, err := NewKfpProvider(cfg)
+			provider, err := NewKfpProvider(cfg, &mocks.MockPlatformService{})
 			Expect(err).To(HaveOccurred())
 			Expect(err.Error()).To(ContainSubstring("bearer token"))
 			Expect(provider).To(BeNil())
 		})
 	})
 
-	When("the config has platform settings", func() {
-		It("applies them through the platform service", func() {
-			platform := config.Platform{
-				Accelerators: config.Accelerators{"nvidia-t4": {ResourceType: "nvidia.com/gpu"}},
-			}
+	When("given a platform service", func() {
+		It("uses it", func() {
+			platformSvc := &mocks.MockPlatformService{}
 			cfg := &config.Config{
 				Parameters: config.Parameters{
 					RestKfpApiUrl:     "http://localhost:8888",
 					GrpcKfpApiAddress: "localhost:8887",
-					Platform:          platform,
 				},
 			}
 
-			provider, err := NewKfpProvider(cfg)
+			provider, err := NewKfpProvider(cfg, platformSvc)
 
 			Expect(err).ToNot(HaveOccurred())
-			Expect(provider.platformService).To(Equal(NewDefaultPlatformService(platform)))
+			Expect(provider.platformService).To(BeIdenticalTo(platformSvc))
 		})
 	})
 })
