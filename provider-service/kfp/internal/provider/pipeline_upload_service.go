@@ -11,21 +11,6 @@ import (
 	"github.com/kubeflow/pipelines/backend/api/v2beta1/go_http_client/pipeline_upload_client/pipeline_upload_service"
 )
 
-type PipelineUploadService interface {
-	UploadPipeline(
-		ctx context.Context,
-		content []byte,
-		pipelineName string,
-	) (string, error)
-
-	UploadPipelineVersion(
-		ctx context.Context,
-		id string,
-		content []byte,
-		version string,
-	) error
-}
-
 type pipelineUploadClient interface {
 	UploadPipeline(
 		params *pipeline_upload_service.UploadPipelineParams,

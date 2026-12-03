@@ -16,18 +16,6 @@ import (
 	"google.golang.org/protobuf/types/known/timestamppb"
 )
 
-type RecurringRunService interface {
-	CreateRecurringRun(
-		ctx context.Context,
-		rsd base.RunScheduleDefinition,
-		pipelineId string,
-		pipelineVersionId string,
-		experimentId string,
-	) (string, error)
-	GetRecurringRun(ctx context.Context, id string) (string, error)
-	DeleteRecurringRun(ctx context.Context, id string) error
-}
-
 type recurringRunServiceClient interface {
 	CreateRecurringRun(
 		ctx context.Context,
@@ -58,7 +46,7 @@ func NewRecurringRunService(
 	conn *grpc.ClientConn,
 	labelGenerator label.LabelGen,
 	pipelineRootStorage string,
-) (RecurringRunService, error) {
+) (*DefaultRecurringRunService, error) {
 	if conn == nil {
 		return nil, fmt.Errorf(
 			"no gRPC connection was provided to start recurring run service",

@@ -10,16 +10,8 @@ import (
 	"github.com/sky-uk/kfp-operator/provider-service/base/pkg/server/resource"
 )
 
-// LabelService inserts tracking labels into a compiled pipeline's parameters.
-type LabelService interface {
-	InsertLabelsIntoParameters(
-		pipeline resource.CompiledPipeline,
-		labels []string,
-	) (resource.CompiledPipeline, error)
-}
-
-// DefaultLabelService is the default LabelService implementation, inserting
-// labels as optional string parameters at a configurable YAML path.
+// DefaultLabelService inserts tracking labels into a compiled pipeline's
+// parameters as optional string parameters at a configurable YAML path.
 type DefaultLabelService struct {
 	parameterDefaults map[string]any
 	parameterPath     []string
@@ -27,7 +19,7 @@ type DefaultLabelService struct {
 
 // NewDefaultLabelService returns a DefaultLabelService configured to insert
 // labels into root.inputDefinitions.parameters as optional STRING parameters.
-func NewDefaultLabelService() LabelService {
+func NewDefaultLabelService() *DefaultLabelService {
 	return &DefaultLabelService{
 		parameterDefaults: map[string]any{
 			"isOptional":    true,

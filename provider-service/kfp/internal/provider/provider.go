@@ -19,6 +19,69 @@ import (
 	"sigs.k8s.io/yaml"
 )
 
+type pipelineUploadService interface {
+	UploadPipeline(
+		ctx context.Context,
+		content []byte,
+		pipelineName string,
+	) (string, error)
+
+	UploadPipelineVersion(
+		ctx context.Context,
+		id string,
+		content []byte,
+		version string,
+	) error
+}
+
+type pipelineService interface {
+	DeletePipeline(ctx context.Context, id string) error
+	DeletePipelineVersions(ctx context.Context, id string) error
+	PipelineIdForDisplayName(ctx context.Context, pipelineName string) (string, error)
+	PipelineVersionIdForDisplayName(ctx context.Context, versionName string, pipelineId string) (string, error)
+}
+
+type runService interface {
+	CreateRun(
+		ctx context.Context,
+		rd base.RunDefinition,
+		pipelineId string,
+		pipelineVersionId string,
+		experimentId string,
+	) (string, error)
+}
+
+type recurringRunService interface {
+	CreateRecurringRun(
+		ctx context.Context,
+		rsd base.RunScheduleDefinition,
+		pipelineId string,
+		pipelineVersionId string,
+		experimentId string,
+	) (string, error)
+	DeleteRecurringRun(ctx context.Context, id string) error
+}
+
+type experimentService interface {
+	CreateExperiment(
+		ctx context.Context,
+		experiment common.NamespacedName,
+		description string,
+	) (string, error)
+
+	DeleteExperiment(ctx context.Context, id string) error
+
+	ExperimentIdByDisplayName(ctx context.Context, experiment common.NamespacedName) (string, error)
+}
+
+// labelService inserts tracking labels into a compiled pipeline's parameters.
+type labelService interface {
+	InsertLabelsIntoParameters(
+		pipeline resource.CompiledPipeline,
+		labels []string,
+	) (resource.CompiledPipeline, error)
+}
+
 // platformService adds the Provider's platform settings to a compiled pipeline.
 type platformService interface {
 	Apply(resource.CompiledPipeline) (resource.CompiledPipeline, error)
@@ -26,12 +89,12 @@ type platformService interface {
 
 type KfpProvider struct {
 	config                *config.Config
-	pipelineUploadService PipelineUploadService
-	pipelineService       PipelineService
-	runService            RunService
-	recurringRunService   RecurringRunService
-	experimentService     ExperimentService
-	labelService          LabelService
+	pipelineUploadService pipelineUploadService
+	pipelineService       pipelineService
+	runService            runService
+	recurringRunService   recurringRunService
+	experimentService     experimentService
+	labelService          labelService
 	platformService       platformService
 }
 
@@ -46,7 +109,7 @@ func NewKfpProvider(cfg *config.Config, platformSvc platformService) (*KfpProvid
 		authInfo = auth.BearerAuthInfoWriter(tokenSource)
 	}
 
-	pipelineUploadService, err := NewPipelineUploadService(
+	pipelineUploadSvc, err := NewPipelineUploadService(
 		cfg.Parameters.RestKfpApiUrl,
 		authInfo,
 	)
@@ -62,7 +125,7 @@ func NewKfpProvider(cfg *config.Config, platformSvc platformService) (*KfpProvid
 		return nil, err
 	}
 
-	pipelineService, err := NewPipelineService(conn)
+	pipelineSvc, err := NewPipelineService(conn)
 	if err != nil {
 		return nil, err
 	}
@@ -71,17 +134,17 @@ func NewKfpProvider(cfg *config.Config, platformSvc platformService) (*KfpProvid
 		ProviderName: cfg.ProviderName,
 	}
 
-	runService, err := NewRunService(conn, labelGenerator, cfg.PipelineRootStorage)
+	runSvc, err := NewRunService(conn, labelGenerator, cfg.PipelineRootStorage)
 	if err != nil {
 		return nil, err
 	}
 
-	recurringRunService, err := NewRecurringRunService(conn, labelGenerator, cfg.PipelineRootStorage)
+	recurringRunSvc, err := NewRecurringRunService(conn, labelGenerator, cfg.PipelineRootStorage)
 	if err != nil {
 		return nil, err
 	}
 
-	experimentService, err := NewExperimentService(
+	experimentSvc, err := NewExperimentService(
 		conn,
 		cfg.Parameters.KfpMultiUserMode,
 		cfg.ProviderName.Namespace,
@@ -90,16 +153,16 @@ func NewKfpProvider(cfg *config.Config, platformSvc platformService) (*KfpProvid
 		return nil, err
 	}
 
-	labelService := NewDefaultLabelService()
+	labelSvc := NewDefaultLabelService()
 
 	return &KfpProvider{
 		config:                cfg,
-		pipelineUploadService: pipelineUploadService,
-		pipelineService:       pipelineService,
-		runService:            runService,
-		recurringRunService:   recurringRunService,
-		experimentService:     experimentService,
-		labelService:          labelService,
+		pipelineUploadService: pipelineUploadSvc,
+		pipelineService:       pipelineSvc,
+		runService:            runSvc,
+		recurringRunService:   recurringRunSvc,
+		experimentService:     experimentSvc,
+		labelService:          labelSvc,
 		platformService:       platformSvc,
 	}, nil
 }
