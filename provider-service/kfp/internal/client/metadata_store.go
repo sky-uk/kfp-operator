@@ -15,12 +15,8 @@ import (
 )
 
 const (
-	PushedModelArtifactType    = "PushedModel"
-	ArtifactNameCustomProperty = "name"
-	PushedCustomProperty       = "pushed"
-	PipelineRunTypeName        = "system.PipelineRun"
-	InvalidId                  = 0
-	DisplayName                = "display_name"
+	PipelineRunTypeName = "system.PipelineRun"
+	DisplayName         = "display_name"
 )
 
 type metadataStoreServiceClient interface {

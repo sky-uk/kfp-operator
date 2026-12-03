@@ -28,8 +28,6 @@ type PipelineFramework struct {
 	Parameters map[string]*apiextensionsv1.JSON `json:"parameters" yaml:"parameters"`
 }
 
-const FallbackFramework = "tfx"
-
 func NewPipelineFramework(compilerType string) PipelineFramework {
 	return PipelineFramework{
 		Name:       compilerType,

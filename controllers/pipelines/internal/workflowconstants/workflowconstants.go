@@ -19,9 +19,6 @@ const (
 	ResourceDefinitionParameterName     = "resource-definition"
 	ResourceIdParameterName             = "resource-id"
 	PipelineFrameworkImageParameterName = "pipeline-framework-image"
-	TriggeredByIndicatorSource          = "trigger-source"
-	TriggeredByIndicatorType            = "trigger-type"
-	TriggeredByIndicatorSourceNamespace = "trigger-source-namespace"
 )
 
 type WorkflowParameterError struct {
