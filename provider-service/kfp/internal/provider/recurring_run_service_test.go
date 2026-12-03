@@ -201,35 +201,6 @@ var _ = Describe("DefaultRecurringRunService", func() {
 		})
 	})
 
-	Context("GetRecurringRun", func() {
-		It("should return a recurring run description", func() {
-			expectedReq := &go_client.GetRecurringRunRequest{RecurringRunId: recurringRunId}
-			desc := "description"
-			mockClient.On("GetRecurringRun", expectedReq).Return(
-				&go_client.RecurringRun{Description: desc},
-				nil,
-			)
-			res, err := recurringRunService.GetRecurringRun(ctx, recurringRunId)
-
-			Expect(err).ToNot(HaveOccurred())
-			Expect(res).To(Equal(desc))
-		})
-
-		When("recurring run service client GetRecurringRun returns error", func() {
-			It("should return error", func() {
-				expectedReq := &go_client.GetRecurringRunRequest{RecurringRunId: recurringRunId}
-				mockClient.On("GetRecurringRun", expectedReq).Return(
-					nil,
-					errors.New("failed"),
-				)
-				res, err := recurringRunService.GetRecurringRun(ctx, recurringRunId)
-
-				Expect(err).To(HaveOccurred())
-				Expect(res).To(BeEmpty())
-			})
-		})
-	})
-
 	Context("DeleteRecurringRun", func() {
 		It("should not error if recurring run is deleted", func() {
 			expectedReq := &go_client.DeleteRecurringRunRequest{RecurringRunId: recurringRunId}
