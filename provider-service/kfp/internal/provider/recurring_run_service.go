@@ -23,12 +23,6 @@ type recurringRunServiceClient interface {
 		opts ...grpc.CallOption,
 	) (*go_client.RecurringRun, error)
 
-	GetRecurringRun(
-		ctx context.Context,
-		in *go_client.GetRecurringRunRequest,
-		opts ...grpc.CallOption,
-	) (*go_client.RecurringRun, error)
-
 	DeleteRecurringRun(
 		ctx context.Context,
 		in *go_client.DeleteRecurringRunRequest,
@@ -126,22 +120,6 @@ func (rrs *DefaultRecurringRunService) CreateRecurringRun(
 	}
 
 	return recurringRun.RecurringRunId, nil
-}
-
-// GetRecurringRun takes a recurring run id and returns the recurring run description.
-func (rrs *DefaultRecurringRunService) GetRecurringRun(
-	ctx context.Context,
-	id string,
-) (string, error) {
-	recurringRun, err := rrs.client.GetRecurringRun(
-		ctx,
-		&go_client.GetRecurringRunRequest{RecurringRunId: id},
-	)
-	if err != nil {
-		return "", err
-	}
-
-	return recurringRun.Description, nil
 }
 
 // DeleteRecurringRun deletes a recurring run by recurring run id.
