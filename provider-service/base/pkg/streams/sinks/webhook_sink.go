@@ -15,11 +15,6 @@ import (
 	"go.opentelemetry.io/otel/metric"
 )
 
-type MessageSink interface {
-	In() chan<- StreamMessage[*common.RunCompletionEventData]
-	SendEvents(ctx context.Context, handler MessageHandler)
-}
-
 type MessageHandler interface {
 	OnEmpty(ctx context.Context)
 	OnError(ctx context.Context, message StreamMessage[*common.RunCompletionEventData])
