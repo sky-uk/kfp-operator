@@ -192,10 +192,7 @@ func main() {
 		os.Exit(1)
 	}
 
-	if err = pipelinescontrollers.NewRunConfigurationReconciler(
-		ec,
-		ctrlConfig.Spec,
-	).SetupWithManager(mgr); err != nil {
+	if err = pipelinescontrollers.NewRunConfigurationReconciler(ec).SetupWithManager(mgr); err != nil {
 		setupLog.Error(err, "unable to create controller", "controller", "RunConfiguration")
 		os.Exit(1)
 	}
