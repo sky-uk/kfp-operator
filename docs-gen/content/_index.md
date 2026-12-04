@@ -8,16 +8,16 @@ linkTitle: "KFP-Operator"
 <div class="mx-auto">
   <p class="lead mt-5">Manage ML pipelines as Kubernetes resources using GitOps and declarative configuration.</p>
   <a
-    class="btn btn-lg btn-primary mr-3 mb-4"
+    class="btn btn-lg btn-primary me-3 mb-4"
     href="versions/v0.7.0"
   >
-    Get Started <i class="fas fa-arrow-alt-circle-right ml-2"></i>
+    Get Started <i class="fa-solid fa-circle-arrow-right ms-2"></i>
   </a>
   <a
-    class="btn btn-lg btn-secondary mr-3 mb-4"
+    class="btn btn-lg btn-secondary me-3 mb-4"
     href="{{< param "github_project_repo" >}}"
   >
-    See the Code <i class="fab fa-github ml-2"></i>
+    See the Code <i class="fa-brands fa-github ms-2"></i>
   </a>
 </div>
 
@@ -33,11 +33,11 @@ Deploy and manage ML pipelines using kubectl, Helm, and GitOps workflows with [C
 Manage ML pipelines as Kubernetes resources using kubectl, Helm, and GitOps workflows.
 {{% /blocks/feature %}}
 
-{{% blocks/feature icon="fa-sync-alt" title="Event-Driven" %}}
+{{% blocks/feature icon="fa-rotate" title="Event-Driven" %}}
 Trigger pipeline runs automatically based on schedules, events, or data changes.
 {{% /blocks/feature %}}
 
-{{% blocks/feature icon="fa-shield-alt" title="Production-Ready" %}}
+{{% blocks/feature icon="fa-shield-halved" title="Production-Ready" %}}
 Enterprise security, observability, and integration with existing Kubernetes infrastructure.
 {{% /blocks/feature %}}
 
@@ -98,19 +98,19 @@ kubectl get mlr,mlrc
     <div class="col-lg-12">
     <div class="row">
     <div class="col-md-4 p-1">
-        <a href="versions/v0.7.0/getting-started/overview/" class="btn btn-lg btn-block btn-primary">
+        <a href="versions/v0.7.0/getting-started/overview/" class="btn btn-lg d-block btn-primary">
             <strong>Quick Start</strong><br>
             <small>Installation & first pipeline</small>
         </a>
     </div>
     <div class="col-md-4 p-1">
-        <a href="versions/v0.7.0/examples/" class="btn btn-lg btn-block btn-primary">
+        <a href="versions/v0.7.0/examples/" class="btn btn-lg d-block btn-primary">
             <strong>Examples</strong><br>
             <small>Sample pipelines & use cases</small>
         </a>
     </div>
     <div class="col-md-4 p-1">
-        <a href="versions/v0.7.0/reference/" class="btn btn-lg btn-block btn-primary">
+        <a href="versions/v0.7.0/reference/" class="btn btn-lg d-block btn-primary">
             <strong>API Reference</strong><br>
             <small>Complete resource specs</small>
         </a>
