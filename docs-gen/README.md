@@ -4,7 +4,7 @@ this website is built using [Hugo](https://gohugo.io/) and uses the [docsy](http
 
 ## Prerequisites
 
-Install the tools pinned in [.tool-versions](../.tool-versions) with `asdf install`, then the npm dependencies, which include the Sass compiler the theme needs:
+Set up the tools as described in [DEVELOPMENT.md](../DEVELOPMENT.md#set-up-the-development-environment), then install the npm dependencies:
 
 ```bash
 make install-npm-dependencies
@@ -20,12 +20,14 @@ make serve
 
 and access the website at http://localhost:1313/kfp-operator/
 
+This writes the site into the tracked [/docs](/docs) directory. Run `make build` to restore it.
+
 ## Build
 
 Build the website:
 
 ```bash
-make
+make build
 ```
 
 This will populate the [/docs](/docs) directory, which will be served on [GitHub Pages](https://sky-uk.github.io/kfp-operator).
@@ -43,6 +45,7 @@ To create a new version:
 1. Run `hugo mod get github.com/docsy/docsy/theme@<version>` and `hugo mod tidy`
 2. Run `hugo mod npm pack` and `npm install`
 3. Check the [Docsy changelog](https://www.docsy.dev/project/about/changelog/) for breaking changes and validate via `make serve`
-4. Commit `go.mod`, `go.sum`, `package.json`, `package-lock.json` and `packages/`
+4. Run `make build`
+5. Commit `go.mod`, `go.sum`, `package.json`, `package-lock.json`, `packages/` and `docs/`
 
 Keep `sass-embedded` at the version the Docsy release is tested with.
