@@ -1,10 +1,13 @@
 include ../help.mk
 
+# Running Hugo through npm puts the `sass` CLI (sass-embedded) on the PATH.
+HUGO = npm run --silent hugo --
+
 build: clean install-npm-dependencies tidy ## Build the site
-	hugo --minify
+	$(HUGO) --minify
 
 tidy: ## Tidy Hugo module dependencies
-	hugo mod tidy
+	$(HUGO) mod tidy
 
 quickstart: ## Build quickstart docker image
 	$(MAKE) -C includes/master/quickstart docker-build
@@ -28,7 +31,7 @@ clean: ## Clean the site
 	find ../docs -mindepth 1 ! -name '.nojekyll' -delete
 
 serve: ## Serve the site locally
-	hugo server -b http://localhost:1313/kfp-operator/
+	$(HUGO) server -b http://localhost:1313/kfp-operator/
 
 install-npm-dependencies: ## Install npm dependencies
 ifeq ($(CI),true)
@@ -78,7 +81,6 @@ archive-version: ## Archive a version of the documentation. Requires VERSION to 
 
 	# Update the links to point to latest version
 	sed -i '' -E 's|href="versions/v[0-9]+\.[0-9]+\.[0-9]+"|href="versions/${VERSION}"|g' content/_index.md
-	sed -i '' -E 's|latest_stable_version = "/v[0-9]+\.[0-9]+\.[0-9]+"|latest_stable_version = "${VERSION}"|g' hugo.toml
 	sed -i '' -E 's|url = "/versions/v[0-9]+\.[0-9]+\.[0-9]+"|url = "/versions/${VERSION}"|g' hugo.toml
 	
 	# Add current date to the versioned docs to maintain order of section navigation
