@@ -10,8 +10,8 @@ IMG := kfp-operator-kfp-provider-service
 unit-test: ## Unit-test the provider-service
 	go test ./... -tags=unit
 
-decoupled-test: ## Run decoupled tests for the provider-service
-	go test ./... -tags=decoupled
+decoupled-test: setup-envtest ## Run decoupled tests for the provider-service
+	$(ENVTEST_ASSETS) go test ./... -tags=decoupled
 
 test: unit-test decoupled-test ## Run all tests for the provider-service
 
