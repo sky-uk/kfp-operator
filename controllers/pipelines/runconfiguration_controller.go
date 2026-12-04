@@ -83,7 +83,15 @@ func (r *RunConfigurationReconciler) Reconcile(ctx context.Context, req ctrl.Req
 			string(apis.Failed),
 			StateHandlerConstants.ProviderChangedError,
 		)
-		r.EC.Recorder.Event(runConfiguration, EventTypes.Warning, EventReasons.SyncFailed, message)
+		r.EC.Recorder.Eventf(
+			runConfiguration,
+			nil,
+			EventTypes.Warning,
+			EventReasons.SyncFailed,
+			EventActions.ValidateProvider,
+			"%s",
+			message,
+		)
 
 		return ctrl.Result{}, r.EC.Client.Status().Update(ctx, runConfiguration)
 	}
@@ -119,8 +127,10 @@ func (r *RunConfigurationReconciler) Reconcile(ctx context.Context, req ctrl.Req
 	} else {
 		r.EC.Recorder.Eventf(
 			runConfiguration,
+			nil,
 			EventTypes.Normal,
 			EventReasons.Synced,
+			EventActions.ResolveParameters,
 			"Unable to resolve parameters: %v",
 			err,
 		)

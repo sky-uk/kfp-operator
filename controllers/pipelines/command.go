@@ -11,7 +11,7 @@ import (
 	"github.com/sky-uk/kfp-operator/controllers/pipelines/internal/logkeys"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
-	"k8s.io/client-go/tools/record"
+	"k8s.io/client-go/tools/events"
 	"sigs.k8s.io/controller-runtime/pkg/controller/controllerutil"
 	"sigs.k8s.io/controller-runtime/pkg/log"
 )
@@ -34,9 +34,21 @@ var EventReasons = struct {
 	SyncFailed: "SyncFailed",
 }
 
+// EventActions describe what the controller was doing when it emitted an event.
+// The events.k8s.io/v1 API requires an action on every event.
+var EventActions = struct {
+	Reconcile         string
+	ResolveParameters string
+	ValidateProvider  string
+}{
+	Reconcile:         "Reconcile",
+	ResolveParameters: "ResolveParameters",
+	ValidateProvider:  "ValidateProvider",
+}
+
 type K8sExecutionContext struct {
 	Client             controllers.OptInClient
-	Recorder           record.EventRecorder
+	Recorder           events.EventRecorder
 	Scheme             *runtime.Scheme
 	WorkflowRepository WorkflowRepository
 }
@@ -177,10 +189,13 @@ func (sps SetStatus) execute(
 	err := ec.Client.Status().Update(ctx, resource)
 
 	if err == nil {
-		ec.Recorder.Event(
+		ec.Recorder.Eventf(
 			resource,
+			nil,
 			eventType(sps),
 			eventReason(sps),
+			EventActions.Reconcile,
+			"%s",
 			eventMessage(sps),
 		)
 	}
