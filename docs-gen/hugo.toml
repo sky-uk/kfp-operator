@@ -17,7 +17,7 @@ publishDir = '../docs'
   [[menu.main]]
     name = "GitHub"
     weight = -99
-    pre = "<i class='fa-brands fa-github pe-2'></i>"
+    pre = "<i class='fa-brands fa-github'></i>"
     url = "https://github.com/sky-uk/kfp-operator"
 
 [module]
