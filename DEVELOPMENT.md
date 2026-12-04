@@ -60,7 +60,13 @@ Many commands in this guide will run *against your current kubernetes context*; 
 make unit-test
 ```
 
-Note: on first execution, the test environment will get downloaded and the command will therefore take longer to complete.
+## Run decoupled tests
+
+```sh
+make decoupled-test
+```
+
+These run against a local control plane ([envtest](https://book.kubebuilder.io/reference/envtest)). The binaries are downloaded on first run and cached in your user data directory.
 
 ## Building and Publishing
 

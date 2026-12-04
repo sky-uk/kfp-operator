@@ -54,8 +54,8 @@ mod-tidy: ## Run go mod tidy against code.
 git-status-check: ## Check if there are uncommitted or untracked files
 	@if [ -n "$$(git status -s)" ]; then echo "Uncommitted or untracked files: "; git status -s ; exit 1; fi
 
-decoupled-test: manifests generate ## Run decoupled acceptance tests
-	go test ./controllers/pipelines/... -tags=decoupled -coverprofile cover.out
+decoupled-test: manifests generate setup-envtest ## Run decoupled acceptance tests
+	$(ENVTEST_ASSETS) go test ./controllers/pipelines/... -tags=decoupled -coverprofile cover.out
 	go test ./controllers/webhook/... -tags=decoupled
 	$(MAKE) -C provider-service decoupled-test
 
