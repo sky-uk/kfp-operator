@@ -51,8 +51,6 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/healthz"
 	"sigs.k8s.io/controller-runtime/pkg/log/zap"
 
-	//+kubebuilder:scaffold:imports
-
 	"github.com/sky-uk/kfp-operator/external"
 )
 
@@ -66,7 +64,6 @@ func init() {
 
 	utilruntime.Must(pipelineshubalpha6.AddToScheme(scheme))
 	utilruntime.Must(pipelineshub.AddToScheme(scheme))
-	//+kubebuilder:scaffold:scheme
 
 	utilruntime.Must(external.InitSchemes(scheme))
 	_, err := metrics.InitMeterProvider("kfp-operator-controller-manager", prometheus.WithRegisterer(runtimeMetrics.Registry))
@@ -234,8 +231,6 @@ func main() {
 		setupLog.Error(err, "unable to create webhook", "webhook", "Run")
 		os.Exit(1)
 	}
-
-	//+kubebuilder:scaffold:builder
 
 	if err := mgr.AddHealthzCheck("healthz", healthz.Ping); err != nil {
 		setupLog.Error(err, "unable to set up health check")
