@@ -11,7 +11,6 @@ import (
 	"github.com/sky-uk/kfp-operator/controllers/pipelines/internal/workflowconstants"
 	"k8s.io/apimachinery/pkg/types"
 	"sigs.k8s.io/controller-runtime/pkg/client"
-	//+kubebuilder:scaffold:imports
 )
 
 type WorkflowTestHelper[R pipelineshub.Resource] struct {
