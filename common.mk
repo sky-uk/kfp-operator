@@ -29,7 +29,4 @@ setup-envtest:
 # Prefix a command with this to run it against the envtest binaries, e.g. $(ENVTEST_ASSETS) go test ...
 ENVTEST_ASSETS = KUBEBUILDER_ASSETS="$$($(ENVTEST) use $(ENVTEST_K8S_VERSION) -p path)"
 
-# Keep the targets above from becoming the default goal of the including Makefile.
-.DEFAULT_GOAL :=
-
 endif # commons-include
