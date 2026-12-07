@@ -37,10 +37,9 @@ helm-docs: helm-docs-cmd ## Generate the Helm values docs fragments from values.
 	$(HELM_DOCS) --chart-search-root helm/kfp-operator -t helm-values.md.gotmpl -o ../../$(HELM_VALUES_FRAGMENT)
 	$(HELM_DOCS) --chart-search-root helm/kfp-operator/charts/kfp-provider-workflows -t ../../helm-values.md.gotmpl -o ../../../../$(HELM_PROVIDER_WORKFLOWS_VALUES_FRAGMENT)
 
-generate-grpc: ## Generate grpc services from proto files
-	protoc --go_out=. --go_opt=paths=source_relative \
-	--go-grpc_out=.  --go-grpc_opt=paths=source_relative \
-	triggers/run-completion-event-trigger/proto/run_completion_event_trigger.proto
+generate-proto: ## Generate the protobuf code
+	$(MAKE) -C triggers/run-completion-event-trigger generate
+	$(MAKE) -C provider-service/kfp generate
 
 fmt: ## Run go fmt against code.
 	go fmt ./...
@@ -275,7 +274,7 @@ publish-all: docker-push docker-push-compilers docker-push-triggers docker-push-
 
 ##@ CI
 
-prBuild: test-all package-all git-status-check ## Run all tests and build all packages
+prBuild: test-all package-all generate-proto git-status-check ## Run all tests and build all packages
 
 cdBuild: prBuild publish-all docker-push-quickstart ## Run all tests, build all packages and publish them
 
