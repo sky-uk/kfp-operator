@@ -14,8 +14,8 @@ GOBIN=$(PROJECT_DIR)/bin go install $(2)
 endef
 
 protoc-gen-go:
-	$(call go-install,$(PROJECT_DIR)/bin/protoc-gen-go,google.golang.org/protobuf/cmd/protoc-gen-go@v1.36.10)
-	$(call go-install,$(PROJECT_DIR)/bin/protoc-gen-go-grpc,google.golang.org/grpc/cmd/protoc-gen-go-grpc@v1.5.1)
+	$(call go-install,$(PROJECT_DIR)/bin/protoc-gen-go,google.golang.org/protobuf/cmd/protoc-gen-go@v1.36.12)
+	$(call go-install,$(PROJECT_DIR)/bin/protoc-gen-go-grpc,google.golang.org/grpc/cmd/protoc-gen-go-grpc@v1.6.2)
 
 # envtest binaries (kube-apiserver, etcd) for the decoupled tests.
 # The Kubernetes minor version is taken from k8s.io/api and the setup-envtest version from controller-runtime, both as pinned in go.mod.
