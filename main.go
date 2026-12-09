@@ -17,10 +17,13 @@ limitations under the License.
 package main
 
 import (
+	"context"
+	"errors"
 	"flag"
 	"fmt"
 	"net/http"
 	"os"
+	"time"
 
 	argo "github.com/argoproj/argo-workflows/v3/pkg/apis/workflow/v1alpha1"
 	"github.com/samber/lo"
@@ -270,13 +273,28 @@ func main() {
 		setupLog.Error(err, "unable to create run completion feed")
 		os.Exit(1)
 	}
-	go func() {
-		http.HandleFunc("/events", rcf.HandleEvent(ctx))
 
-		http.ListenAndServe(fmt.Sprintf(":%d", ctrlConfig.Spec.RunCompletionFeed.Port), nil)
-		if err != nil {
-			setupLog.Error(err, "problem starting run completion feed")
+	feedMux := http.NewServeMux()
+	feedMux.HandleFunc("/events", rcf.HandleEvent(ctx))
+	feedServer := &http.Server{
+		Addr:              fmt.Sprintf(":%d", ctrlConfig.Spec.RunCompletionFeed.Port),
+		Handler:           feedMux,
+		ReadHeaderTimeout: 10 * time.Second,
+	}
+
+	go func() {
+		if err := feedServer.ListenAndServe(); !errors.Is(err, http.ErrServerClosed) {
+			setupLog.Error(err, "problem running run completion feed")
 			os.Exit(1)
+		}
+	}()
+
+	go func() {
+		<-ctx.Done()
+		shutdownCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		if err := feedServer.Shutdown(shutdownCtx); err != nil {
+			setupLog.Error(err, "problem shutting down run completion feed")
 		}
 	}()
 
