@@ -14,7 +14,7 @@ To create a TFX pipeline:
 
 > [!NOTE]
 >
-> We aim to track current Python versions and follow Python's release lifecycle, dropping each version once it reaches [end of life](https://devguide.python.org/versions/). We advise using the newest version the compilers support (currently 3.12).
+> We aim to track current Python versions and follow Python's release lifecycle, dropping each version once it reaches [end of life](https://devguide.python.org/versions/). We advise using the newest version the compilers support (currently 3.13).
 
 Pipelines must use TFX 1.15 or later, and are compiled to PipelineSpec 2.1. Defaults set on a `RuntimeParameter` are kept, so those parameters can be left out of a Run.
 

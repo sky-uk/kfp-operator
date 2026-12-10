@@ -36,7 +36,7 @@ The pipeline definition should be written to the output file defined in `--outpu
 
 We aim to track current Python versions and follow Python's release lifecycle, dropping each version once it reaches
 [end of life](https://devguide.python.org/versions/). We advise using the newest version the compilers support
-(currently 3.12) for your model images. The matrix below lists the versions each compiler currently builds.
+(currently 3.13) for your model images. The matrix below lists the versions each compiler currently builds.
 
 ### TFX (`compilers/tfx`)
 
