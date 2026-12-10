@@ -48,3 +48,7 @@
 | `runcompletionEventTrigger.replicas` | Number of replicas for the run completion event trigger deployment | `1` |
 | `runcompletionEventTrigger.server.port` | Port for the run completion event trigger gRPC server to listen on | `50051` |
 | `statusFeedback.enabled` | Whether run completion eventing and status update feedback loop should be installed - defaults to `false` | `false` |
+| `statusFeedback.eventBus.persistence.accessMode` | Access mode of the volumes | `"ReadWriteOnce"` |
+| `statusFeedback.eventBus.persistence.enabled` | Keep the EventBus NATS Streaming store on a PersistentVolumeClaim per pod, so it survives pod restarts - defaults to `false`, which stores it in an `emptyDir`. The EventBus StatefulSet's `volumeClaimTemplates` are immutable, so changing this on an existing installation requires deleting the StatefulSet once | `false` |
+| `statusFeedback.eventBus.persistence.size` | Size of each volume | `"10Gi"` |
+| `statusFeedback.eventBus.persistence.storageClassName` | StorageClass for the volumes - uses the cluster default when empty | `""` |

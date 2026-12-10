@@ -111,6 +111,16 @@ runcompletionEventTrigger:
 statusFeedback:
   # -- Whether run completion eventing and status update feedback loop should be installed - defaults to `false`
   enabled: false
+  eventBus:
+    persistence:
+      # -- Keep the EventBus NATS Streaming store on a PersistentVolumeClaim per pod, so it survives pod restarts - defaults to `false`, which stores it in an `emptyDir`. The EventBus StatefulSet's `volumeClaimTemplates` are immutable, so changing this on an existing installation requires deleting the StatefulSet once
+      enabled: false
+      # -- Size of each volume
+      size: 10Gi
+      # -- StorageClass for the volumes - uses the cluster default when empty
+      storageClassName: ""
+      # -- Access mode of the volumes
+      accessMode: ReadWriteOnce
 
 logging:
   # -- Logging verbosity for all components - see the [logging documentation]({{< param "github_project_repo" >}}/blob/master/CONTRIBUTING.md#logging) for valid values
