@@ -48,6 +48,7 @@ Python version.
 | 3.10   | 1.21.0 | `integration/penguin-310-121` | `penguin:3.10-121` |
 | 3.11   | 1.21.0 | `integration/penguin-311-121` | `penguin:3.11-121` |
 | 3.12   | 1.21.0 | `integration/penguin-312-121` | `penguin:3.12-121` |
+| 3.13   | 1.21.0 | `integration/penguin-313-121` | `penguin:3.13-121` |
 
 The 3.9 build is deprecated and has no integration test.
 
@@ -61,3 +62,4 @@ The KFP-SDK compiler is a single pure-Python build. The matrix covers all suppor
 | 3.10   | >=2.17.0,<3 | `integration/quickstart-310`                 | `kfpsdk-quickstart:3.10`         |
 | 3.11   | >=2.17.0,<3 | `integration/quickstart-311`                 | `kfpsdk-quickstart:3.11`         |
 | 3.12   | >=2.17.0,<3 | `docs-gen/includes/master/kfpsdk-quickstart` | `kfp-operator-kfpsdk-quickstart` |
+| 3.13   | >=2.17.0,<3 | `integration/quickstart-313`                 | `kfpsdk-quickstart:3.13`         |
