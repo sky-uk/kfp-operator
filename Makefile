@@ -58,7 +58,7 @@ decoupled-test: manifests generate setup-envtest ## Run decoupled acceptance tes
 	go test ./controllers/webhook/... -tags=decoupled
 	$(MAKE) -C provider-service decoupled-test
 
-ARGO_VERSION=$(shell sed -n 's/[^ tab]*github.com\/argoproj\/argo-workflows\/v3 \(v[.0-9]*\)[^.0-9]*/\1/p' <go.mod)
+ARGO_VERSION=$(shell go list -m -f '{{.Version}}' github.com/argoproj/argo-workflows/v3)
 integration-test-up: ## Spin up a minikube cluster for integration tests
 	minikube start -p kfp-operator-tests --registry-mirror="https://mirror.gcr.io"
 	# Install Argo
@@ -143,8 +143,6 @@ undeploy: ## Undeploy controller from the K8s cluster specified in ~/.kube/confi
 
 ##@ Tools
 
-PROJECT_DIR := $(shell dirname $(abspath $(lastword $(MAKEFILE_LIST))))
-
 DYFF = $(PROJECT_DIR)/bin/dyff
 dyff: ## Download dyff locally if necessary.
 	$(call go-install,$(DYFF),github.com/homeport/dyff/cmd/dyff@v1.4.5)
@@ -217,8 +215,8 @@ define helm-upload
 @echo "Publishing Helm charts to $(1)"
 @if echo "$(1)" | grep -q "^oci://"; then \
 	echo "Using Helm OCI push"; \
-	helm push dist/kfp-operator-$(VERSION).tgz $(1); \
-	helm push dist/kfp-provider-workflows-$(VERSION).tgz $(1); \
+	$(HELM) push dist/kfp-operator-$(VERSION).tgz $(1); \
+	$(HELM) push dist/kfp-provider-workflows-$(VERSION).tgz $(1); \
 else \
 	echo "Using curl upload"; \
 	curl --fail --netrc-file $(NETRC_FILE) -T dist/kfp-operator-$(VERSION).tgz "$(1)"; \
