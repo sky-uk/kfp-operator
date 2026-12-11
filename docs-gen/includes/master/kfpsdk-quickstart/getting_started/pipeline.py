@@ -1,7 +1,7 @@
 import os
 from kfp import dsl
 
-DEFAULT_IMAGE = os.environ.get("KFP_PIPELINE_IMAGE", "python:3.9")
+DEFAULT_IMAGE = os.environ.get("KFP_PIPELINE_IMAGE", "python:3.13")
 
 
 @dsl.component(base_image=DEFAULT_IMAGE)

@@ -8,7 +8,7 @@ to the provider.
 
 ### Usage
 
-KFP SDK compiler is compatible with KFP SDK [2.12.2](https://kubeflow-pipelines.readthedocs.io/en/sdk-2.12.1/), supports Python 3.9 through 3.12, and requires minimum of `v1beta1` Pipeline resource definition with:
+KFP SDK compiler is compatible with KFP SDK [2.12.2](https://kubeflow-pipelines.readthedocs.io/en/sdk-2.12.1/), supports Python 3.9 through 3.13, and requires minimum of `v1beta1` Pipeline resource definition with:
 - `spec.framework.type` set to `kfpsdk`
 - `spec.framework.parameters[].pipeline` set to fully qualified name of Python function decorated with `@dsl.pipeline`, delimited by `.`
 
@@ -43,7 +43,7 @@ import os
 from kfp import dsl
 
 # Use the image specified in the Pipeline resource
-DEFAULT_IMAGE = os.environ.get("KFP_PIPELINE_IMAGE", "python:3.9")
+DEFAULT_IMAGE = os.environ.get("KFP_PIPELINE_IMAGE", "python:3.13")
 
 
 @dsl.component(base_image=DEFAULT_IMAGE)
