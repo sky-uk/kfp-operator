@@ -13,7 +13,7 @@ To create a KFP SDK pipeline:
 
 > [!NOTE]
 >
-> We aim to track current Python versions and follow Python's release lifecycle, dropping each version once it reaches [end of life](https://devguide.python.org/versions/). We advise using the newest version the compilers support (currently 3.12).
+> We aim to track current Python versions and follow Python's release lifecycle, dropping each version once it reaches [end of life](https://devguide.python.org/versions/). We advise using the newest version the compilers support (currently 3.13).
 
 ## KFP SDK Parameters
 

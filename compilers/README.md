@@ -36,7 +36,7 @@ The pipeline definition should be written to the output file defined in `--outpu
 
 We aim to track current Python versions and follow Python's release lifecycle, dropping each version once it reaches
 [end of life](https://devguide.python.org/versions/). We advise using the newest version the compilers support
-(currently 3.12) for your model images. The matrix below lists the versions each compiler currently builds.
+(currently 3.13) for your model images. The matrix below lists the versions each compiler currently builds.
 
 ### TFX (`compilers/tfx`)
 
@@ -48,6 +48,7 @@ Python version.
 | 3.10   | 1.21.0 | `integration/penguin-310-121` | `penguin:3.10-121` |
 | 3.11   | 1.21.0 | `integration/penguin-311-121` | `penguin:3.11-121` |
 | 3.12   | 1.21.0 | `integration/penguin-312-121` | `penguin:3.12-121` |
+| 3.13   | 1.21.0 | `integration/penguin-313-121` | `penguin:3.13-121` |
 
 The 3.9 build is deprecated and has no integration test.
 
