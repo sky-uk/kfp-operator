@@ -12,13 +12,17 @@ from unittest.mock import MagicMock
 
 import pytest
 
+from tfx_kfp_v2_shim import _patches, _s3_filesystem
 from tfx_kfp_v2_shim._patches import (
     _collect_artifact_keys,
     _delete_gcs_directory_markers,
     _patch_translate_executor_output,
+    local_path_to_s3_uri,
     patch_compiler_utils,
     patch_entrypoint_utils,
+    patch_fileio,
     patch_run_executor,
+    s3_uri_to_local_path,
 )
 
 # ── Helpers for building mock protobuf-like objects ───────────────────────
@@ -53,10 +57,11 @@ class FakeMetadata:
 class FakeArtifact:
     """Mimics pipeline_pb2.RuntimeArtifact."""
 
-    def __init__(self, type_schema, metadata=None, properties=None):
+    def __init__(self, type_schema, metadata=None, properties=None, uri=""):
         self.type = type_schema
         self.metadata = metadata or FakeMetadata()
         self.properties = properties or {}
+        self.uri = uri
 
 
 class FakeArtifactList:
@@ -269,6 +274,81 @@ class TestPatchParseRawArtifactDict:
         assert art.type.schema_title is None
 
 
+# ── Tests: S3 artifact paths (patch_entrypoint_utils) ────────────────────────────────────────
+
+
+class TestPatchS3LocalPaths:
+    def _make_module(self, translate_result=None):
+        mod = types.ModuleType("fake_entrypoint_utils")
+        mod._parse_raw_artifact = MagicMock(side_effect=lambda art, _: art.uri)
+        mod.parse_raw_artifact_dict = MagicMock(return_value={})
+        mod.translate_executor_output = MagicMock(return_value=translate_result or {})
+        patch_entrypoint_utils(mod)
+        return mod
+
+    def test_s3_uri_mapped_to_local_path_before_parse(self):
+        mod = self._make_module()
+        art = FakeArtifact(FakeTypeSchema(schema_title="tfx.Examples"), uri="s3://bucket/a/b")
+
+        assert mod._parse_raw_artifact(art, {}) == "/s3/bucket/a/b"
+
+    @pytest.mark.parametrize("uri", ["gs://bucket/a/b", "/local/a/b", ""])
+    def test_non_s3_uri_unchanged_on_parse(self, uri):
+        mod = self._make_module()
+        art = FakeArtifact(FakeTypeSchema(schema_title="tfx.Examples"), uri=uri)
+
+        assert mod._parse_raw_artifact(art, {}) == uri
+
+    def test_local_path_mapped_back_to_s3_uri_after_translate(self):
+        s3_art = types.SimpleNamespace(uri="/s3/bucket/a/b")
+        gcs_art = types.SimpleNamespace(uri="gs://bucket/c")
+        result = {"model": FakeArtifactList([s3_art]), "other": FakeArtifactList([gcs_art])}
+        mod = self._make_module(translate_result=result)
+
+        assert mod.translate_executor_output({}, {}) is result
+        assert s3_art.uri == "s3://bucket/a/b"
+        assert gcs_art.uri == "gs://bucket/c"
+
+    def test_round_trip(self):
+        uri = "s3://bucket/pipeline/run/component/examples"
+        assert local_path_to_s3_uri(s3_uri_to_local_path(uri)) == uri
+
+
+# ── Tests: s3:// fileio plugin (patch_fileio) ────────────────────────────────────────────────
+
+
+class TestPatchFileio:
+    @pytest.fixture
+    def registry(self, monkeypatch):
+        """Install fake tfx.dsl.io modules and return the fake registry."""
+        registry = MagicMock()
+        filesystem = types.SimpleNamespace(Filesystem=object, NotFoundError=IOError)
+        io_mod = types.ModuleType("tfx.dsl.io")
+        io_mod.filesystem = filesystem
+        io_mod.filesystem_registry = types.SimpleNamespace(DEFAULT_FILESYSTEM_REGISTRY=registry)
+        for name in ("tfx", "tfx.dsl"):
+            monkeypatch.setitem(sys.modules, name, types.ModuleType(name))
+        monkeypatch.setitem(sys.modules, "tfx.dsl.io", io_mod)
+        return registry
+
+    def test_registers_s3_plugin_when_boto3_installed(self, registry, monkeypatch):
+        monkeypatch.setattr(_patches.importlib.util, "find_spec", lambda name: object())
+
+        patch_fileio(types.ModuleType("fake_fileio"))
+
+        registry.register.assert_called_once()
+        plugin = registry.register.call_args.args[0]
+        assert plugin.SUPPORTED_SCHEMES == ["s3://"]
+        assert registry.register.call_args.kwargs == {"priority": _s3_filesystem.PRIORITY}
+
+    def test_skips_registration_without_boto3(self, registry, monkeypatch):
+        monkeypatch.setattr(_patches.importlib.util, "find_spec", lambda name: None)
+
+        patch_fileio(types.ModuleType("fake_fileio"))
+
+        registry.register.assert_not_called()
+
+
 # ── Tests: executor shutdown compatibility (patch_run_executor) ─────────────────────────────
 
 
@@ -415,13 +495,13 @@ class TestPatchTranslateExecutorOutput:
         self._fake_gcs_module(monkeypatch, lambda: client)
 
         mod = types.ModuleType("fake_entrypoint_utils")
-        mod.translate_executor_output = MagicMock(return_value="translated")
+        mod.translate_executor_output = MagicMock(return_value={})
         _patch_translate_executor_output(mod)
 
         gcs_artifact = types.SimpleNamespace(uri="gs://bucket/out/model")
         output_dict = {"model": [gcs_artifact]}
 
-        assert mod.translate_executor_output(output_dict, {}) == "translated"
+        assert mod.translate_executor_output(output_dict, {}) == {}
         assert marker.deleted
 
     def test_ignores_non_gcs_outputs(self, monkeypatch):
@@ -429,7 +509,7 @@ class TestPatchTranslateExecutorOutput:
         self._fake_gcs_module(monkeypatch, lambda: client)
 
         mod = types.ModuleType("fake_entrypoint_utils")
-        mod.translate_executor_output = MagicMock(return_value="translated")
+        mod.translate_executor_output = MagicMock(return_value={})
         _patch_translate_executor_output(mod)
 
         output_dict = {
@@ -439,7 +519,7 @@ class TestPatchTranslateExecutorOutput:
             ]
         }
 
-        assert mod.translate_executor_output(output_dict, {}) == "translated"
+        assert mod.translate_executor_output(output_dict, {}) == {}
         assert client.bucket_names == []
 
     def test_delegates_when_gcs_client_cannot_be_created(self, monkeypatch):
@@ -449,9 +529,9 @@ class TestPatchTranslateExecutorOutput:
         self._fake_gcs_module(monkeypatch, failing_client)
 
         mod = types.ModuleType("fake_entrypoint_utils")
-        mod.translate_executor_output = MagicMock(return_value="translated")
+        mod.translate_executor_output = MagicMock(return_value={})
         _patch_translate_executor_output(mod)
 
         output_dict = {"model": [types.SimpleNamespace(uri="gs://bucket/out/model")]}
 
-        assert mod.translate_executor_output(output_dict, {}) == "translated"
+        assert mod.translate_executor_output(output_dict, {}) == {}
