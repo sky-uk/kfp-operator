@@ -111,4 +111,4 @@ def run_fn(fn_args: tfx.components.FnArgs):
 
   # The result of the training should be saved in `fn_args.serving_model_dir`
   # directory.
-  model.save(fn_args.serving_model_dir, save_format='tf')
+  tf.saved_model.save(model, fn_args.serving_model_dir)

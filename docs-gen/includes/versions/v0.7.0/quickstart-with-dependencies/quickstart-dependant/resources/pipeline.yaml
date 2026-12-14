@@ -5,7 +5,7 @@ metadata:
   namespace: dependant-namespace
 spec:
   provider: provider-namespace/kfp
-  image: kfp-quickstart-base:v1
+  image: kfp-quickstart-dependant:v1
   framework:
     name: tfx
     parameters:
