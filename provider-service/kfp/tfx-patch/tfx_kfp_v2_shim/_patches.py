@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import functools
+import importlib.util
 import inspect
 import logging
 import os
@@ -15,6 +16,10 @@ if TYPE_CHECKING:
     from google.cloud import storage
 
 log = logging.getLogger(__name__)
+
+# Mirrors LocalPathForURI in the KFP v2 launcher.
+S3_SCHEME = "s3://"
+LAUNCHER_S3_ROOT = "/s3/"
 
 
 # TFX 1.15 removed simple_artifacts.File but artifact.Artifact can't be
@@ -117,16 +122,29 @@ def patch_entrypoint_utils(mod: ModuleType) -> None:
 # Issue:   KFP v2 collapses distinct TFX types to the same system.* title
 #          (e.g. Examples and Dataset both become system.Dataset).
 # Solution: Inspect artifact metadata keys to infer the correct TFX type.
+#
+# ── S3 artifact paths (patch_entrypoint_utils) ───────────────────────────
+# Issue:   TensorFlow 2.18+ (TFX 1.18+) has no working S3 filesystem
+#          (tensorflow/io#2104), so executors cannot open s3:// artifact URIs.
+# Solution: The KFP launcher downloads input artifacts to /s3/<bucket>/<key>
+#           and uploads outputs from there. Give the executor those local
+#           paths and map them back to s3:// in the executor output, so MLMD
+#           records the real URIs.
 
 
 def _patch_parse_raw_artifact(mod: ModuleType) -> None:
-    """Wrap _parse_raw_artifact: infer types from keys and backfill empty instance_schema."""
+    """Wrap _parse_raw_artifact: infer types from keys, backfill empty instance_schema
+    and map s3:// URIs to the launcher's local paths."""
     import yaml
 
     original = mod._parse_raw_artifact
 
     @functools.wraps(original)
     def _patched(artifact_pb, name_from_id):
+        uri = getattr(artifact_pb, "uri", "")
+        if uri and uri.startswith(S3_SCHEME):
+            artifact_pb.uri = s3_uri_to_local_path(uri)
+
         type_schema = artifact_pb.type
         kind = type_schema.WhichOneof("kind")
 
@@ -203,7 +221,8 @@ def _patch_parse_raw_artifact_dict(mod: ModuleType) -> None:
 
 
 def _patch_translate_executor_output(mod: ModuleType) -> None:
-    """Wrap translate_executor_output: delete GCS directory markers from outputs."""
+    """Wrap translate_executor_output: delete GCS directory markers from outputs
+    and map the launcher's local S3 paths back to s3:// URIs."""
     original = mod.translate_executor_output
 
     @functools.cache
@@ -218,7 +237,12 @@ def _patch_translate_executor_output(mod: ModuleType) -> None:
             for art in artifacts:
                 if art.uri and art.uri.startswith("gs://"):
                     _delete_gcs_directory_markers(art.uri, _get_client)
-        return original(output_dict, name_from_id)
+        result = original(output_dict, name_from_id)
+        for artifact_list in result.values():
+            for art in artifact_list.artifacts:
+                if art.uri and art.uri.startswith(LAUNCHER_S3_ROOT):
+                    art.uri = local_path_to_s3_uri(art.uri)
+        return result
 
     mod.translate_executor_output = _patched
 
@@ -277,7 +301,42 @@ def patch_run_executor(mod: ModuleType) -> None:
     mod._run_executor = _patched
 
 
+# ── boto3-backed s3:// fileio (patch_fileio) ─────────────────────────────
+# Issue:   Paths that are not artifact URIs, such as the Pusher's
+#          push_destination, go through TFX fileio, whose default plugin
+#          passes s3:// to TensorFlow (unusable on TensorFlow 2.18+).
+# Solution: Register a boto3-backed s3:// plugin with priority over the
+#           TensorFlow one. Skipped if boto3 is not installed.
+
+
+def patch_fileio(mod: ModuleType) -> None:
+    """Register the boto3-backed s3:// filesystem with TFX fileio."""
+    if importlib.util.find_spec("boto3") is None:
+        log.info("boto3 not installed; s3:// fileio plugin not registered")
+        return
+
+    from tfx.dsl.io import filesystem, filesystem_registry
+
+    from tfx_kfp_v2_shim._s3_filesystem import PRIORITY, build_s3_filesystem
+
+    filesystem_registry.DEFAULT_FILESYSTEM_REGISTRY.register(
+        build_s3_filesystem(filesystem.Filesystem, filesystem.NotFoundError),
+        priority=PRIORITY,
+    )
+    log.debug("Registered boto3-backed s3:// fileio plugin at priority %d", PRIORITY)
+
+
 # ── Helpers ──────────────────────────────────────────────────────────────
+
+
+def s3_uri_to_local_path(uri: str) -> str:
+    """Map ``s3://bucket/key`` to the launcher's ``/s3/bucket/key``."""
+    return LAUNCHER_S3_ROOT + uri.removeprefix(S3_SCHEME)
+
+
+def local_path_to_s3_uri(path: str) -> str:
+    """Map the launcher's ``/s3/bucket/key`` back to ``s3://bucket/key``."""
+    return S3_SCHEME + path.removeprefix(LAUNCHER_S3_ROOT)
 
 
 def _delete_gcs_directory_markers(uri: str, get_client: Callable[[], storage.Client]) -> None:

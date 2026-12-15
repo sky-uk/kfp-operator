@@ -18,7 +18,9 @@ A `scratch`-based image containing the `tfx_kfp_v2_shim` package. It installs a 
 | Type inference (`patch_entrypoint_utils`) | `kubeflow_v2_entrypoint_utils` | Infer correct TFX type from artifact metadata keys |
 | Input artifact schema enrichment (`patch_entrypoint_utils`) | `kubeflow_v2_entrypoint_utils` | Copy artifact type schemas from `inputs_spec` into untyped artifacts |
 | GCS directory-marker cleanup (`patch_entrypoint_utils`) | `kubeflow_v2_entrypoint_utils` | Delete zero-byte GCS directory markers after each executor run (`gs://` outputs only) |
+| S3 artifact path mapping (`patch_entrypoint_utils`) | `kubeflow_v2_entrypoint_utils` | Map `s3://` artifact URIs to the launcher's local `/s3/` paths for the executor, and back to `s3://` in the executor output |
 | DAG runner compatibility (`patch_experimental`) | `tfx.v1.orchestration.experimental` | Re-export `KubeflowV2DagRunner` removed by `kfp>=2` |
+| S3 fileio plugin (`patch_fileio`) | `tfx.dsl.io.fileio` | Register a `boto3`-backed `s3://` fileio plugin for paths that are not artifacts, such as the Pusher's `push_destination` (only if `boto3` is installed) |
 | Executor shutdown compatibility (`patch_run_executor`) | `kubeflow_v2_run_executor` | Force-exit(0) after output metadata is written, to bypass a C++ destructor crash ("pure virtual method called") during interpreter shutdown |
 
 The same image works on Vertex AI and KFP, with GCS or S3 artifact storage. No patch changes artifact layout; models are still written under `Format-Serving/`.
@@ -27,9 +29,11 @@ Executor shutdown compatibility is applied as a **source edit** at install time 
 
 GCS directory-marker cleanup works around a KFP launcher bug ([kubeflow/pipelines#13476](https://github.com/kubeflow/pipelines/issues/13476)): the launcher downloads the zero-byte directory markers written by TensorFlow's GCS filesystem as files, breaking downstream artifact downloads. It only matters on KFP with GCS, is harmless on Vertex AI, and does nothing for other storage such as S3. If the GCS client or credentials are unavailable, the cleanup is skipped with a warning. It becomes redundant once the bug is fixed upstream.
 
+TensorFlow 2.18+ (TFX 1.18+) has no working S3 filesystem because the `tensorflow-io` plugin fails to load ([tensorflow/io#2104](https://github.com/tensorflow/io/issues/2104)). The S3 artifact path mapping and the S3 fileio plugin cover this. The KFP launcher downloads input artifacts to `/s3/<bucket>/<key>` and uploads outputs from there, so executors only touch local files.
+
 ## Supported TFX versions
 
-1.15, 1.16, 1.17
+1.15, 1.16, 1.17, 1.21
 
 ## Usage
 

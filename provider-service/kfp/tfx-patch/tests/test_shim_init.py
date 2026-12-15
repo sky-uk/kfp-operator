@@ -29,6 +29,7 @@ def test_install_registers_expected_patches(recorded_finder):
         shim._COMPILER_UTILS: shim.patch_compiler_utils,
         shim._ENTRYPOINT_UTILS: shim.patch_entrypoint_utils,
         shim._EXPERIMENTAL: shim.patch_experimental,
+        shim._FILEIO: shim.patch_fileio,
         shim._RUN_EXECUTOR: shim.patch_run_executor,
     }
 
