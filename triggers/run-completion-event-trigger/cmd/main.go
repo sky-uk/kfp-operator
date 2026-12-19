@@ -75,6 +75,7 @@ func main() {
 		&server.HealthServer{HealthCheck: natsPublisher},
 	)
 	reflection.Register(grpcServer)
+	srvMetrics.InitializeMetrics(grpcServer)
 
 	lis, err := net.Listen("tcp", config.ServerConfig.ToAddr())
 	if err != nil {
