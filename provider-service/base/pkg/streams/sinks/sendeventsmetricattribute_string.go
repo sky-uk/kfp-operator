@@ -19,9 +19,9 @@ const _sendEventsMetricAttribute_name = "SuccessRecoverableFailureUnrecoverableF
 var _sendEventsMetricAttribute_index = [...]uint8{0, 7, 25, 45, 54}
 
 func (i sendEventsMetricAttribute) String() string {
-	idx := int(i) - 0
-	if i < 0 || idx >= len(_sendEventsMetricAttribute_index)-1 {
+	if i < 0 || i > 3 {
 		return "sendEventsMetricAttribute(" + strconv.FormatInt(int64(i), 10) + ")"
 	}
+	idx := int64(i) - 0
 	return _sendEventsMetricAttribute_name[_sendEventsMetricAttribute_index[idx]:_sendEventsMetricAttribute_index[idx+1]]
 }
