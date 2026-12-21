@@ -1,6 +1,6 @@
 python 3.10.12
 hugo 0.171.0
-golang 1.27.4
+golang 1.27.5
 nodejs 26.13.1
 protoc 36.2
 minikube 1.31.2
