@@ -9,6 +9,8 @@ import (
 
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
+	pipelineshub "github.com/sky-uk/kfp-operator/apis/pipelines/hub"
+	"github.com/sky-uk/kfp-operator/controllers/webhook"
 	"github.com/sky-uk/kfp-operator/pkg/common"
 	"github.com/sky-uk/kfp-operator/provider-service/kfp/internal/client/ml_metadata"
 	"github.com/sky-uk/kfp-operator/provider-service/kfp/internal/mocks"
@@ -30,10 +32,9 @@ var _ = Context("gRPC Metadata Store", func() {
 
 	Describe("GetArtifactsForRun", func() {
 		var (
-			artifactName = common.RandomString()
-			contextId    = int64(123)
-			executionId  = int64(456)
-			artifactId   = int64(789)
+			contextId   = int64(123)
+			executionId = int64(456)
+			artifactId  = int64(789)
 		)
 
 		It("returns error if GetContextByTypeAndName fails", func() {
@@ -158,9 +159,9 @@ var _ = Context("gRPC Metadata Store", func() {
 			Expect(results).To(BeEmpty())
 		})
 
-		It("returns artifacts for successful flow", func() {
+		DescribeTable("exposes MLMD metadata to artifact selectors", func(pushed float64, matches bool) {
 			eventType := ml_metadata.Event_OUTPUT
-			artifactUri := common.RandomString()
+			artifactUri := "s3://example-bucket/pushed_model"
 			mockMetadataStoreServiceClient.On(
 				"GetContextByTypeAndName",
 				mock.Anything,
@@ -170,7 +171,12 @@ var _ = Context("gRPC Metadata Store", func() {
 				"GetExecutionsByContext",
 				mock.Anything,
 				mock.Anything,
-			).Return(&ml_metadata.GetExecutionsByContextResponse{Executions: []*ml_metadata.Execution{{Id: &executionId}}}, nil)
+			).Return(&ml_metadata.GetExecutionsByContextResponse{Executions: []*ml_metadata.Execution{{
+				Id: &executionId,
+				CustomProperties: map[string]*ml_metadata.Value{
+					"display_name": {Value: &ml_metadata.Value_StringValue{StringValue: "Pusher"}},
+				},
+			}}}, nil)
 			mockMetadataStoreServiceClient.On(
 				"GetEventsByExecutionIDs",
 				mock.Anything,
@@ -185,13 +191,59 @@ var _ = Context("gRPC Metadata Store", func() {
 				mock.Anything,
 				mock.Anything,
 			).Return(&ml_metadata.GetArtifactsByIDResponse{Artifacts: []*ml_metadata.Artifact{{
-				Id:   &artifactId,
-				Name: &artifactName,
-				Uri:  &artifactUri,
+				Id:  &artifactId,
+				Uri: &artifactUri,
+				Properties: map[string]*ml_metadata.Value{
+					"schema_property": {Value: &ml_metadata.Value_StringValue{StringValue: "schema value"}},
+					"shared":          {Value: &ml_metadata.Value_StringValue{StringValue: "schema value"}},
+				},
+				CustomProperties: map[string]*ml_metadata.Value{
+					"display_name": {Value: &ml_metadata.Value_StringValue{StringValue: "pushed_model"}},
+					"pushed":       {Value: &ml_metadata.Value_DoubleValue{DoubleValue: pushed}},
+					"shared":       {Value: &ml_metadata.Value_StringValue{StringValue: "custom value"}},
+				},
 			}}}, nil)
 
-			_, err := store.GetArtifactsForRun(context.Background(), workflowName)
+			components, err := store.GetArtifactsForRun(context.Background(), workflowName)
 			Expect(err).NotTo(HaveOccurred())
-		})
+			Expect(components).To(Equal([]common.PipelineComponent{{
+				Name: "Pusher",
+				ComponentArtifacts: []common.ComponentArtifact{{
+					Name: "pushed_model",
+					Artifacts: []common.ComponentArtifactInstance{{
+						Uri: artifactUri,
+						Metadata: map[string]any{
+							"display_name":    "pushed_model",
+							"pushed":          pushed,
+							"schema_property": "schema value",
+							"shared":          "schema value",
+						},
+					}},
+				}},
+			}}))
+
+			event, eventErr := webhook.NewResourceArtifactsEventProcessor().ToRunCompletionEvent(
+				&common.RunCompletionEventData{PipelineComponents: components},
+				&pipelineshub.RunConfiguration{Spec: pipelineshub.RunConfigurationSpec{
+					Run: pipelineshub.RunSpec{Artifacts: []pipelineshub.OutputArtifact{{
+						Name: "serving-model",
+						Path: pipelineshub.ArtifactPath{
+							Locator: pipelineshub.ArtifactLocator{Component: "Pusher", Artifact: "pushed_model", Index: 0},
+							Filter:  "pushed == 1",
+						},
+					}}},
+				}},
+				nil,
+			)
+			Expect(eventErr).NotTo(HaveOccurred())
+			if matches {
+				Expect(event.Artifacts).To(Equal([]common.Artifact{{Name: "serving-model", Location: artifactUri}}))
+			} else {
+				Expect(event.Artifacts).To(BeEmpty())
+			}
+		},
+			Entry("selects a pushed model", 1.0, true),
+			Entry("does not select an unpushed model", 0.0, false),
+		)
 	})
 })

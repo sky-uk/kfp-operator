@@ -132,8 +132,11 @@ func (gms *GrpcMetadataStore) GetArtifactsForRun(
 				return common.ComponentArtifact{
 					Name: art.CustomProperties[DisplayName].GetStringValue(),
 					Artifacts: []common.ComponentArtifactInstance{{
-						Uri:      art.GetUri(),
-						Metadata: propertiesToPrimitiveMap(art.GetProperties()),
+						Uri: art.GetUri(),
+						Metadata: lo.Assign(
+							propertiesToPrimitiveMap(art.GetCustomProperties()),
+							propertiesToPrimitiveMap(art.GetProperties()),
+						),
 					}},
 				}, true
 			})
