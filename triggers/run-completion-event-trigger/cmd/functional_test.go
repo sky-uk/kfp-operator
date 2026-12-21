@@ -6,7 +6,9 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"io"
 	"log"
+	"net/http"
 	"testing"
 	"time"
 
@@ -88,6 +90,14 @@ var _ = Context("RunCompletionEventTriggerService", Ordered, func() {
 		}
 	})
 
+	When("the service has not processed any events", func() {
+		It("exports a zero-valued successful event counter", func() {
+			Eventually(getMetrics, 5*time.Second).Should(ContainSubstring(
+				`grpc_server_handled_total{grpc_code="OK",grpc_method="ProcessEventFeed",grpc_service="run_completion_event_trigger.RunCompletionEventTrigger",grpc_type="unary"} 0`,
+			))
+		})
+	})
+
 	When("the Run Completion Event Trigger Service is called with a valid request", func() {
 		It("returns empty and NATS receives an event", func() {
 
@@ -124,9 +134,28 @@ var _ = Context("RunCompletionEventTriggerService", Ordered, func() {
 			Expect(err).ToNot(HaveOccurred())
 
 			Expect(latestRunCompletionEventFromNats).To(Equal(&expectedRunCompletionEvent))
+			Eventually(getMetrics, 5*time.Second).Should(ContainSubstring(
+				`grpc_server_handled_total{grpc_code="OK",grpc_method="ProcessEventFeed",grpc_service="run_completion_event_trigger.RunCompletionEventTrigger",grpc_type="unary"} 1`,
+			))
 		})
 	})
 })
+
+func getMetrics() (string, error) {
+	client := &http.Client{Timeout: time.Second}
+	resp, err := client.Get("http://localhost:8081/metrics")
+	if err != nil {
+		return "", err
+	}
+	defer resp.Body.Close()
+
+	if resp.StatusCode != http.StatusOK {
+		return "", fmt.Errorf("metrics endpoint returned HTTP %d", resp.StatusCode)
+	}
+
+	body, err := io.ReadAll(resp.Body)
+	return string(body), err
+}
 
 func getLatestMessageFromNats(natsSubscription *nats.Subscription) (*common.RunCompletionEvent, error) {
 	GinkgoHelper()

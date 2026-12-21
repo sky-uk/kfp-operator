@@ -3,9 +3,11 @@ services:
     image: kfp-operator-run-completion-event-trigger
     ports:
       - "50051:50051"
+      - "127.0.0.1:8081:8081"
     environment:
       NATSCONFIG_SERVERCONFIG_HOST: nats
       SERVERCONFIG_HOST: 0.0.0.0
+      METRICSCONFIG_HOST: 0.0.0.0
     depends_on:
       nats:
         condition: service_healthy
