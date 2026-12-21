@@ -159,9 +159,9 @@ var _ = Context("gRPC Metadata Store", func() {
 			Expect(results).To(BeEmpty())
 		})
 
-		DescribeTable("exposes MLMD metadata to artifact selectors", func(pushed float64, matches bool) {
+		DescribeTable("exposes MLMD metadata to artifact selectors", func(filter string, matches bool) {
 			eventType := ml_metadata.Event_OUTPUT
-			artifactUri := "s3://example-bucket/pushed_model"
+			artifactUri := "artifact://example/output"
 			mockMetadataStoreServiceClient.On(
 				"GetContextByTypeAndName",
 				mock.Anything,
@@ -174,7 +174,7 @@ var _ = Context("gRPC Metadata Store", func() {
 			).Return(&ml_metadata.GetExecutionsByContextResponse{Executions: []*ml_metadata.Execution{{
 				Id: &executionId,
 				CustomProperties: map[string]*ml_metadata.Value{
-					"display_name": {Value: &ml_metadata.Value_StringValue{StringValue: "Pusher"}},
+					"display_name": {Value: &ml_metadata.Value_StringValue{StringValue: "component"}},
 				},
 			}}}, nil)
 			mockMetadataStoreServiceClient.On(
@@ -198,23 +198,23 @@ var _ = Context("gRPC Metadata Store", func() {
 					"shared":          {Value: &ml_metadata.Value_StringValue{StringValue: "schema value"}},
 				},
 				CustomProperties: map[string]*ml_metadata.Value{
-					"display_name": {Value: &ml_metadata.Value_StringValue{StringValue: "pushed_model"}},
-					"pushed":       {Value: &ml_metadata.Value_DoubleValue{DoubleValue: pushed}},
-					"shared":       {Value: &ml_metadata.Value_StringValue{StringValue: "custom value"}},
+					"display_name":  {Value: &ml_metadata.Value_StringValue{StringValue: "output"}},
+					"quality_score": {Value: &ml_metadata.Value_DoubleValue{DoubleValue: 0.9}},
+					"shared":        {Value: &ml_metadata.Value_StringValue{StringValue: "custom value"}},
 				},
 			}}}, nil)
 
 			components, err := store.GetArtifactsForRun(context.Background(), workflowName)
 			Expect(err).NotTo(HaveOccurred())
 			Expect(components).To(Equal([]common.PipelineComponent{{
-				Name: "Pusher",
+				Name: "component",
 				ComponentArtifacts: []common.ComponentArtifact{{
-					Name: "pushed_model",
+					Name: "output",
 					Artifacts: []common.ComponentArtifactInstance{{
 						Uri: artifactUri,
 						Metadata: map[string]any{
-							"display_name":    "pushed_model",
-							"pushed":          pushed,
+							"display_name":    "output",
+							"quality_score":   0.9,
 							"schema_property": "schema value",
 							"shared":          "schema value",
 						},
@@ -226,10 +226,10 @@ var _ = Context("gRPC Metadata Store", func() {
 				&common.RunCompletionEventData{PipelineComponents: components},
 				&pipelineshub.RunConfiguration{Spec: pipelineshub.RunConfigurationSpec{
 					Run: pipelineshub.RunSpec{Artifacts: []pipelineshub.OutputArtifact{{
-						Name: "serving-model",
+						Name: "selected-output",
 						Path: pipelineshub.ArtifactPath{
-							Locator: pipelineshub.ArtifactLocator{Component: "Pusher", Artifact: "pushed_model", Index: 0},
-							Filter:  "pushed == 1",
+							Locator: pipelineshub.ArtifactLocator{Component: "component", Artifact: "output", Index: 0},
+							Filter:  filter,
 						},
 					}}},
 				}},
@@ -237,13 +237,13 @@ var _ = Context("gRPC Metadata Store", func() {
 			)
 			Expect(eventErr).NotTo(HaveOccurred())
 			if matches {
-				Expect(event.Artifacts).To(Equal([]common.Artifact{{Name: "serving-model", Location: artifactUri}}))
+				Expect(event.Artifacts).To(Equal([]common.Artifact{{Name: "selected-output", Location: artifactUri}}))
 			} else {
 				Expect(event.Artifacts).To(BeEmpty())
 			}
 		},
-			Entry("selects a pushed model", 1.0, true),
-			Entry("does not select an unpushed model", 0.0, false),
+			Entry("selects a matching display name", `display_name == "output"`, true),
+			Entry("does not select a different display name", `display_name == "other"`, false),
 		)
 	})
 })
