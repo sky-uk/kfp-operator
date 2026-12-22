@@ -264,7 +264,7 @@ func RecordUnresolvedOptParams(
 			nil,
 			EventTypes.Normal,
 			EventReasons.Synced,
-			EventActions.ResolveParameters,
+			EventActions.ResolvingParameters,
 			"Unable to resolve parameter '%s', but skipping as it is marked as optional.",
 			p.Name,
 		)

@@ -88,7 +88,7 @@ func (r *RunConfigurationReconciler) Reconcile(ctx context.Context, req ctrl.Req
 			nil,
 			EventTypes.Warning,
 			EventReasons.SyncFailed,
-			EventActions.ValidateProvider,
+			EventActions.ValidatingProvider,
 			"%s",
 			message,
 		)
@@ -130,7 +130,7 @@ func (r *RunConfigurationReconciler) Reconcile(ctx context.Context, req ctrl.Req
 			nil,
 			EventTypes.Normal,
 			EventReasons.Synced,
-			EventActions.ResolveParameters,
+			EventActions.ResolvingParameters,
 			"Unable to resolve parameters: %v",
 			err,
 		)

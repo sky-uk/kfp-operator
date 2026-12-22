@@ -37,13 +37,13 @@ var EventReasons = struct {
 // EventActions describe what the controller was doing when it emitted an event.
 // The events.k8s.io/v1 API requires an action on every event.
 var EventActions = struct {
-	Reconcile         string
-	ResolveParameters string
-	ValidateProvider  string
+	Reconciling         string
+	ResolvingParameters string
+	ValidatingProvider  string
 }{
-	Reconcile:         "Reconcile",
-	ResolveParameters: "ResolveParameters",
-	ValidateProvider:  "ValidateProvider",
+	Reconciling:         "Reconciling",
+	ResolvingParameters: "ResolvingParameters",
+	ValidatingProvider:  "ValidatingProvider",
 }
 
 type K8sExecutionContext struct {
@@ -194,7 +194,7 @@ func (sps SetStatus) execute(
 			nil,
 			eventType(sps),
 			eventReason(sps),
-			EventActions.Reconcile,
+			EventActions.Reconciling,
 			"%s",
 			eventMessage(sps),
 		)

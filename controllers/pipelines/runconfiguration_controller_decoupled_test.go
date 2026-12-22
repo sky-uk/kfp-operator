@@ -74,6 +74,7 @@ var _ = Describe("RunConfiguration controller k8s integration", Serial, func() {
 
 			g.Expect(events.Items).To(ContainElement(And(
 				HaveReason(EventReasons.Synced),
+				HaveField("Action", EventActions.ResolvingParameters),
 				HaveField("Message", ContainSubstring("Unable to resolve parameters")),
 			)))
 		}).Should(Succeed())
