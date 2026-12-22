@@ -4,6 +4,8 @@ kind: ClusterRole
 metadata:
   name: manager-role
 rules:
+# TODO: drop this core ("") events rule one release after the events API migration.
+# It only remains for rolling upgrades. Keep it in the leader election role.
 - apiGroups:
   - ""
   resources:

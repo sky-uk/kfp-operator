@@ -47,7 +47,19 @@ var EventActions = struct {
 }
 
 type K8sExecutionContext struct {
-	Client             controllers.OptInClient
+	Client controllers.OptInClient
+	// Recorder emits events.k8s.io/v1 events.
+	//
+	// TODO: the manager ClusterRole still grants the legacy core ("") events
+	// permission so that operator pods from the previous release keep working
+	// during a rolling upgrade. One release after the events API migration
+	// shipped, remove it from:
+	//   - config/rbac/role.yaml
+	//   - helm/kfp-operator/templates/rbac/role.yaml
+	//   - the //+kubebuilder:rbac:groups="",resources=events markers in the
+	//     controllers in this package
+	// Keep the core events rule in the leader election roles: controller-runtime
+	// still uses the legacy recorder for leader election.
 	Recorder           events.EventRecorder
 	Scheme             *runtime.Scheme
 	WorkflowRepository WorkflowRepository
