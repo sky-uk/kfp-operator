@@ -11,7 +11,6 @@ import (
 	"time"
 
 	"github.com/go-logr/logr"
-	"github.com/nats-io/nats.go"
 	"github.com/sky-uk/kfp-operator/internal/log"
 	configLoader "github.com/sky-uk/kfp-operator/triggers/run-completion-event-trigger/cmd/config"
 	"github.com/sky-uk/kfp-operator/triggers/run-completion-event-trigger/internal/publisher"
@@ -48,7 +47,7 @@ func main() {
 		panic(err)
 	}
 
-	nc, err := nats.Connect(config.NATSConfig.ServerConfig.ToAddr())
+	nc, err := publisher.ConnectNats(config.NATSConfig)
 	if err != nil {
 		logger.Error(err, "failed to connect to NATS server", "addr", config.NATSConfig.ServerConfig.ToAddr())
 		panic(err)

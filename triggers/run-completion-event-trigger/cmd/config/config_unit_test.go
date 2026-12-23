@@ -4,6 +4,7 @@ package run_completion_event_trigger
 
 import (
 	"os"
+	"path/filepath"
 	"testing"
 
 	. "github.com/onsi/ginkgo/v2"
@@ -47,7 +48,7 @@ var _ = Context("LoadConfig", func() {
 
 	When("given an environment variable", func() {
 		It("correctly overrides config value", func() {
-			os.Setenv("NATSCONFIG_SERVERCONFIG_PORT", "5000")
+			GinkgoT().Setenv("NATSCONFIG_SERVERCONFIG_PORT", "5000")
 			expectedConfig := Config{
 				NATSConfig: NATSConfig{
 					Subject: "events",
@@ -68,6 +69,27 @@ var _ = Context("LoadConfig", func() {
 			config, err := LoadConfig()
 			Expect(err).NotTo(HaveOccurred())
 			Expect(config).To(Equal(&expectedConfig))
+		})
+
+	})
+
+	When("given JetStream client file paths", func() {
+		It("loads the auth configuration", func() {
+			dir := GinkgoT().TempDir()
+			path := filepath.Join(dir, "config.yaml")
+			contents := "natsConfig:\n  serverConfig:\n    host: eventbus-test-events-js-svc.test.svc\n    port: 4222\n" +
+				"  auth:\n    clientAuthFile: /etc/nats/client/client-auth\n    caFile: /etc/nats/ca/ca.crt\n"
+			Expect(os.WriteFile(path, []byte(contents), 0600)).To(Succeed())
+			viper.Reset()
+			viper.AddConfigPath(dir)
+			defer viper.Reset()
+
+			config, err := LoadConfig()
+			Expect(err).NotTo(HaveOccurred())
+			Expect(config.NATSConfig.Auth).To(Equal(&NATSAuthConfig{
+				ClientAuthFile: "/etc/nats/client/client-auth",
+				CAFile:         "/etc/nats/ca/ca.crt",
+			}))
 		})
 	})
 })

@@ -112,8 +112,13 @@ statusFeedback:
   # -- Whether run completion eventing and status update feedback loop should be installed - defaults to `false`
   enabled: false
   eventBus:
+    jetstream:
+      # -- Use managed JetStream instead of NATS Streaming for the operator EventBus
+      enabled: false
+      # -- NATS version configured in the Argo Events controller
+      version: "2.9.12"
     persistence:
-      # -- Keep the EventBus NATS Streaming store on a PersistentVolumeClaim per pod, so it survives pod restarts - defaults to `false`, which stores it in an `emptyDir`. The EventBus StatefulSet's `volumeClaimTemplates` are immutable, so changing this on an existing installation requires deleting the StatefulSet once
+      # -- Keep the EventBus store on a PersistentVolumeClaim per pod so it survives pod restarts. When disabled, it uses an `emptyDir`. Changing an existing StatefulSet's volumeClaimTemplates requires recreating it.
       enabled: false
       # -- Size of each volume
       size: 10Gi

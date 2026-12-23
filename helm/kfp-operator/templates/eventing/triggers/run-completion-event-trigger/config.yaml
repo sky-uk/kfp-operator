@@ -9,8 +9,17 @@ data:
     natsConfig:
       subject: {{ .Values.runcompletionEventTrigger.nats.subject }}
       serverConfig:
+        {{- if .Values.statusFeedback.eventBus.jetstream.enabled }}
+        host: "eventbus-{{ include "kfp-operator.fullname" . }}-events-js-svc.{{ .Values.namespace.name }}.svc"
+        {{- else }}
         host: eventbus-{{ include "kfp-operator.fullname" . }}-events-stan-svc
+        {{- end }}
         port: {{ .Values.runcompletionEventTrigger.nats.server.port }}
+      {{- if .Values.statusFeedback.eventBus.jetstream.enabled }}
+      auth:
+        clientAuthFile: /etc/nats/client/client-auth
+        caFile: /etc/nats/ca/ca.crt
+      {{- end }}
     serverConfig:
       host: 0.0.0.0
       port: {{ .Values.runcompletionEventTrigger.server.port }}

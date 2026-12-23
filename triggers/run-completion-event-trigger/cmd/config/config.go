@@ -15,8 +15,14 @@ type Config struct {
 }
 
 type NATSConfig struct {
-	Subject      string       `mapstructure:"subject"`
-	ServerConfig ServerConfig `mapstructure:"serverConfig"`
+	Subject      string          `mapstructure:"subject"`
+	ServerConfig ServerConfig    `mapstructure:"serverConfig"`
+	Auth         *NATSAuthConfig `mapstructure:"auth"`
+}
+
+type NATSAuthConfig struct {
+	ClientAuthFile string `mapstructure:"clientAuthFile"`
+	CAFile         string `mapstructure:"caFile"`
 }
 
 type ServerConfig struct {
