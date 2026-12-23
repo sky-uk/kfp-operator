@@ -4,4 +4,4 @@ golang 1.27.5
 nodejs 26.13.1
 protoc 36.2
 minikube 1.31.2
-uv 0.13.10
+uv 0.13.17
