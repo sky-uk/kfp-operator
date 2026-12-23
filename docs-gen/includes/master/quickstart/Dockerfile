@@ -26,6 +26,8 @@ RUN uv sync --locked --no-install-project --no-dev --python 3.10
 COPY --from=tfx-shim . /tmp/tfx_kfp_v2_shim/
 RUN python /tmp/tfx_kfp_v2_shim/install_shim.py && rm -rf /tmp/tfx_kfp_v2_shim
 
+ENV TFX_KFP_V2_SHIM_S3=true
+
 RUN mkdir /data
 RUN wget https://raw.githubusercontent.com/tensorflow/tfx/master/tfx/examples/penguin/data/labelled/penguins_processed.csv -P /data
 
