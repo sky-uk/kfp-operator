@@ -31,30 +31,9 @@ type JetStreamConfig struct {
 
 // AuthConfig contains authentication configuration
 type AuthConfig struct {
-	TLS        *TLSConfig `mapstructure:"tls"`
-	ClientAuth string     `mapstructure:"clientAuth"`
-}
-
-func (ac AuthConfig) Username() string {
-	if ac.ClientAuth != "" {
-		for line := range strings.Lines(ac.ClientAuth) {
-			if strings.HasPrefix(line, "username:") {
-				return strings.TrimPrefix(line, "username:")
-			}
-		}
-	}
-	return "not-found"
-}
-
-func (ac AuthConfig) Password() string {
-	if ac.ClientAuth != "" {
-		for line := range strings.Lines(ac.ClientAuth) {
-			if strings.HasPrefix(line, "password:") {
-				return strings.TrimPrefix(line, "password:")
-			}
-		}
-	}
-	return "not-found"
+	TLS            *TLSConfig `mapstructure:"tls"`
+	ClientAuth     string     `mapstructure:"clientAuth"`
+	ClientAuthFile string     `mapstructure:"clientAuthFile"`
 }
 
 // TLSConfig contains TLS authentication configuration

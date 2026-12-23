@@ -107,15 +107,22 @@ runcompletionEventTrigger:
     server:
       # -- Port of the NATS server the run completion event trigger connects to
       port: 4222
-      host: "eventbus-jetstream-test-js-svc"
-    tls:
-      secretName: "my-secret-nats-server-secret"
-      tlsCertPath: "tls.crt"
-      caCertPath: "ca.crt"
-      privateKeyPath: "tls.key"
+      # -- Override the NATS service hostname
+      host: ""
+    jetstream:
+      # -- Publish with the JetStream API instead of Core NATS
+      enabled: false
+      # -- Raw event stream name
+      stream: "run-completion-events"
+      # -- Raw event stream storage type
+      storage: "file"
+      # -- Raw event stream retention
+      maxAge: "24h"
     auth:
-      client:
-        secretName: "my-secret-nats-client-secret"
+      # -- Use the generated credentials and CA from a managed JetStream EventBus in the operator namespace
+      enabled: false
+      # -- Name of the JetStream EventBus, defaults to the operator EventBus name
+      eventBusName: ""
 
 statusFeedback:
   # -- Whether run completion eventing and status update feedback loop should be installed - defaults to `false`

@@ -43,7 +43,7 @@ var _ = Context("LoadConfig", func() {
 							CAFile:             "/etc/ssl/certs/ca.crt",
 							InsecureSkipVerify: false,
 						},
-						ClientAuth: "username: your-username\npassword: your-password\n",
+						ClientAuth: "",
 					},
 				},
 				ServerConfig: ServerConfig{
@@ -85,7 +85,7 @@ var _ = Context("LoadConfig", func() {
 							CAFile:             "/etc/ssl/certs/ca.crt",
 							InsecureSkipVerify: false,
 						},
-						ClientAuth: "username: your-username\npassword: your-password\n",
+						ClientAuth: "",
 					},
 				},
 				ServerConfig: ServerConfig{

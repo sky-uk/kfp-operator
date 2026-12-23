@@ -26,12 +26,6 @@ spec:
       containers:
       - name: run-completion-event-trigger
         image: {{ include "kfp-operator.trimmedContainerRegistry" . }}kfp-operator-run-completion-event-trigger:{{ .Chart.AppVersion }}
-        env:
-        - name: NATSCONFIG_AUTH_CLIENTAUTH
-          valueFrom:
-            secretKeyRef:
-              name: {{ .Values.runcompletionEventTrigger.nats.auth.client.secretName }}
-              key: client-auth
         ports:
         - name: grpc
           containerPort: {{ .Values.runcompletionEventTrigger.server.port }}
@@ -41,12 +35,14 @@ spec:
         - name: config
           mountPath: /etc/run-completion-event-trigger/config.yaml
           subPath: config.yaml
-        - name: nats-tls-certs
-          mountPath: /etc/ssl/certs
+        {{- if .Values.runcompletionEventTrigger.nats.auth.enabled }}
+        - name: nats-client-auth
+          mountPath: /etc/nats/client
           readOnly: true
-        - name: nats-tls-private
-          mountPath: /etc/ssl/private
+        - name: nats-ca
+          mountPath: /etc/nats/ca
           readOnly: true
+        {{- end }}
         livenessProbe:
           grpc:
             port: {{ .Values.runcompletionEventTrigger.server.port }}
@@ -65,22 +61,19 @@ spec:
       - name: config
         configMap:
           name: {{ include "kfp-operator.fullname" . }}-run-completion-event-trigger
-      # Certificate volume (public certs)
-      - name: nats-tls-certs
+      {{- if .Values.runcompletionEventTrigger.nats.auth.enabled }}
+      {{- $eventBusName := .Values.runcompletionEventTrigger.nats.auth.eventBusName | default (printf "%s-events" (include "kfp-operator.fullname" .)) }}
+      - name: nats-client-auth
         secret:
-          secretName: {{ .Values.runcompletionEventTrigger.nats.tls.secretName }}
+          secretName: {{ printf "eventbus-%s-js-client-auth" $eventBusName }}
           items:
-          - key: cert
-            path: {{ .Values.runcompletionEventTrigger.nats.tls.tlsCertPath }}
+          - key: client-auth
+            path: client-auth
+      - name: nats-ca
+        secret:
+          secretName: {{ printf "eventbus-%s-js-server" $eventBusName }}
+          items:
           - key: ca-cert
-            path: {{ .Values.runcompletionEventTrigger.nats.tls.caCertPath }}
-          defaultMode: 0644
-      # Private key volume (restricted access)
-      - name: nats-tls-private
-        secret:
-          secretName: {{ .Values.runcompletionEventTrigger.nats.tls.secretName }}
-          items:
-          - key: private-key
-            path: {{ .Values.runcompletionEventTrigger.nats.tls.privateKeyPath }}
-          defaultMode: 0600  # Restrict private key permissions
+            path: ca.crt
+      {{- end }}
 {{- end -}}

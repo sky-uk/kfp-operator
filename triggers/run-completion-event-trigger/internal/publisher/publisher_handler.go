@@ -1,6 +1,7 @@
 package publisher
 
 import (
+	"bytes"
 	"context"
 	"crypto/tls"
 	"crypto/x509"
@@ -11,6 +12,7 @@ import (
 	"github.com/nats-io/nats.go"
 	"github.com/sky-uk/kfp-operator/pkg/common"
 	configLoader "github.com/sky-uk/kfp-operator/triggers/run-completion-event-trigger/cmd/config"
+	"go.yaml.in/yaml/v3"
 )
 
 type PublisherHandler interface {
@@ -59,7 +61,6 @@ func createNATSConnection(ctx context.Context, config *configLoader.NATSConfig) 
 	// Build connection options with explicit configuration
 	opts := []nats.Option{
 		nats.Name("kfp-operator-run-completion-event-trigger"),
-		nats.RetryOnFailedConnect(true),
 	}
 
 	// Add TLS configuration if enabled
@@ -68,10 +69,7 @@ func createNATSConnection(ctx context.Context, config *configLoader.NATSConfig) 
 		if err != nil {
 			return nil, fmt.Errorf("failed to build TLS config: %w", err)
 		}
-		opts = append(opts,
-			nats.Secure(tlsConfig),
-			nats.TLSHandshakeFirst(),
-		)
+		opts = append(opts, nats.Secure(tlsConfig))
 	}
 
 	// Add authentication options
@@ -106,16 +104,34 @@ func buildServerURL(config *configLoader.NATSConfig) string {
 
 // buildAuthOptions creates authentication options based on configuration (excluding TLS)
 func buildAuthOptions(auth *configLoader.AuthConfig) ([]nats.Option, error) {
-	var opts []nats.Option
-
-	// Username/password authentication
-	username := auth.Username()
-	password := auth.Password()
-	if username != "" && password != "" {
-		opts = append(opts, nats.UserInfo(username, password))
+	clientAuth := []byte(auth.ClientAuth)
+	if auth.ClientAuthFile != "" {
+		var err error
+		clientAuth, err = os.ReadFile(auth.ClientAuthFile)
+		if err != nil {
+			return nil, fmt.Errorf("failed to read NATS client credentials: %w", err)
+		}
+	}
+	if len(clientAuth) == 0 {
+		if auth.ClientAuthFile != "" {
+			return nil, fmt.Errorf("NATS client credentials file is empty")
+		}
+		return nil, nil
 	}
 
-	return opts, nil
+	var credentials struct {
+		Username string `yaml:"username"`
+		Password string `yaml:"password"`
+	}
+	decoder := yaml.NewDecoder(bytes.NewReader(clientAuth))
+	decoder.KnownFields(true)
+	if err := decoder.Decode(&credentials); err != nil {
+		return nil, fmt.Errorf("failed to decode NATS client credentials: %w", err)
+	}
+	if credentials.Username == "" || credentials.Password == "" {
+		return nil, fmt.Errorf("NATS client credentials require username and password")
+	}
+	return []nats.Option{nats.UserInfo(credentials.Username, credentials.Password)}, nil
 }
 
 // buildTLSConfig creates a TLS configuration from the auth config

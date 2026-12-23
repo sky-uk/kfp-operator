@@ -19,12 +19,7 @@ natsConfig:
       caFile: "/etc/ssl/certs/ca.crt"
       insecureSkipVerify: false
     # Username/password authentication
-    clientAuth: |
-      username: your-username
-      password: your-password
-    # Token-based authentication
-    token:
-      token: "your-nats-token"
+    clientAuth: ""
 serverConfig:
   host: localhost
   port: 50051

@@ -1,4 +1,9 @@
 {{- if .Values.runcompletionEventTrigger.enabled }}
+{{- $eventBusName := .Values.runcompletionEventTrigger.nats.auth.eventBusName | default (printf "%s-events" (include "kfp-operator.fullname" .)) }}
+{{- $natsHost := printf "eventbus-%s-stan-svc" $eventBusName }}
+{{- if .Values.runcompletionEventTrigger.nats.auth.enabled }}
+{{- $natsHost = printf "eventbus-%s-js-svc.%s.svc" $eventBusName .Values.namespace.name }}
+{{- end }}
 apiVersion: v1
 kind: ConfigMap
 metadata:
@@ -9,18 +14,22 @@ data:
     natsConfig:
       subject: {{ .Values.runcompletionEventTrigger.nats.subject }}
       serverConfig:
-        host: {{ .Values.runcompletionEventTrigger.nats.server.host | default "eventbus-jetstream-test-js-svc" }}
-        port: {{ .Values.runcompletionEventTrigger.nats.server.port }}
+        host: {{ .Values.runcompletionEventTrigger.nats.server.host | default $natsHost | quote }}
+        port: {{ .Values.runcompletionEventTrigger.nats.server.port | quote }}
+      {{- if .Values.runcompletionEventTrigger.nats.jetstream.enabled }}
       jetstream:
         enabled: true
-        stream: "run-completion-events"
+        stream: {{ .Values.runcompletionEventTrigger.nats.jetstream.stream | quote }}
+        storage: {{ .Values.runcompletionEventTrigger.nats.jetstream.storage | quote }}
+        maxAge: {{ .Values.runcompletionEventTrigger.nats.jetstream.maxAge | quote }}
+      {{- end }}
+      {{- if .Values.runcompletionEventTrigger.nats.auth.enabled }}
       auth:
+        clientAuthFile: /etc/nats/client/client-auth
         tls:
           enabled: true
-          certFile: "/etc/ssl/certs/{{ .Values.runcompletionEventTrigger.nats.tls.tlsCertPath }}"
-          keyFile: "/etc/ssl/private/{{ .Values.runcompletionEventTrigger.nats.tls.privateKeyPath }}"
-          caFile: "/etc/ssl/certs/{{ .Values.runcompletionEventTrigger.nats.tls.caCertPath }}"
-          insecureSkipVerify: true
+          caFile: /etc/nats/ca/ca.crt
+      {{- end }}
     serverConfig:
       host: 0.0.0.0
       port: {{ .Values.runcompletionEventTrigger.server.port }}
