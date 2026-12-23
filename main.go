@@ -154,7 +154,7 @@ func main() {
 
 	ec := pipelinescontrollers.K8sExecutionContext{
 		Client:             client,
-		Recorder:           mgr.GetEventRecorderFor("kfp-operator"),
+		Recorder:           mgr.GetEventRecorder("kfp-operator"),
 		Scheme:             mgr.GetScheme(),
 		WorkflowRepository: workflowRepository,
 	}

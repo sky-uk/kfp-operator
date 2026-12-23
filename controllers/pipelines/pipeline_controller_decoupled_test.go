@@ -77,6 +77,7 @@ var _ = Describe("Pipeline controller k8s integration", Serial, func() {
 					HaveReason(EventReasons.Syncing),
 					HaveReason(EventReasons.Synced),
 				))
+				g.Expect(events).To(HaveEach(HaveField("Action", EventActions.Reconciling)))
 			})).Should(Succeed())
 		})
 	})
