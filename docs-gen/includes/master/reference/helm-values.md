@@ -48,7 +48,6 @@
 | `runcompletionEventTrigger.replicas` | Number of replicas for the run completion event trigger deployment | `1` |
 | `runcompletionEventTrigger.server.port` | Port for the run completion event trigger gRPC server to listen on | `50051` |
 | `statusFeedback.enabled` | Whether run completion eventing and status update feedback loop should be installed - defaults to `false` | `false` |
-| `statusFeedback.eventBus.jetstream.enabled` | Use managed JetStream instead of NATS Streaming for the operator EventBus | `false` |
 | `statusFeedback.eventBus.jetstream.version` | NATS version configured in the Argo Events controller | `"2.9.12"` |
 | `statusFeedback.eventBus.persistence.accessMode` | Access mode of the volumes | `"ReadWriteOnce"` |
 | `statusFeedback.eventBus.persistence.enabled` | Keep the EventBus store on a PersistentVolumeClaim per pod so it survives pod restarts. When disabled, it uses an `emptyDir`. Changing an existing StatefulSet's volumeClaimTemplates requires recreating it. | `false` |

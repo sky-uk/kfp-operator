@@ -55,8 +55,24 @@ minikube-install-operator: ## Build and push operator + stub images, then helm i
 minikube-apply-provider: ## Apply the stub Provider CR into the cluster
 	@sed "s|:VERSION|:$(MINIKUBE_VERSION)|g" ./local/provider.yaml | kubectl apply -f -
 
-minikube-install-eventing: ## Deploy EventSource and Sensor for run completion events
+minikube-install-eventing: yq ## Deploy EventSource and Sensor for run completion events
 	@echo "Deploying Argo Events EventSource and Sensor..."
+	kubectl wait --for=condition=Deployed eventbus/kfp-operator-events -n kfp-operator-system --timeout=300s
+	@set -eu; \
+	umask 077; \
+	tmp=$$(mktemp -d); \
+	trap 'rm -f "$$tmp/client-auth" "$$tmp/username" "$$tmp/password" "$$tmp/ca-cert"; rmdir "$$tmp"' EXIT; \
+	kubectl get secret eventbus-kfp-operator-events-js-client-auth -n kfp-operator-system -o json | \
+		$(YQ) -e -r '.data."client-auth" | @base64d' > "$$tmp/client-auth"; \
+	username=$$($(YQ) -e -r '.username | select(tag == "!!str" and length > 0)' "$$tmp/client-auth"); \
+	password=$$($(YQ) -e -r '.password | select(tag == "!!str" and length > 0)' "$$tmp/client-auth"); \
+	printf '%s' "$$username" > "$$tmp/username"; \
+	printf '%s' "$$password" > "$$tmp/password"; \
+	kubectl get secret eventbus-kfp-operator-events-js-server -n kfp-operator-system -o json | \
+		$(YQ) -e -r '.data."ca-cert" | @base64d' > "$$tmp/ca-cert"; \
+	kubectl create secret generic run-completion-nats-auth -n kfp-operator-system \
+		--from-file=username="$$tmp/username" --from-file=password="$$tmp/password" \
+		--from-file=ca-cert="$$tmp/ca-cert" --dry-run=client -o yaml | kubectl apply -f -
 	kubectl apply -f ./local/eventsource.yaml
 	kubectl apply -f ./local/sensor.yaml
 	@echo "Waiting for EventBus to be ready..."

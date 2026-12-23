@@ -6,7 +6,6 @@ metadata:
   name: {{ include "kfp-operator.fullname" . }}-events
   namespace: {{ include "kfp-operator.eventBusNamespace" . }}
 spec:
-  {{- if .Values.statusFeedback.eventBus.jetstream.enabled }}
   jetstream:
     version: {{ .Values.statusFeedback.eventBus.jetstream.version | quote }}
     {{- if $persistence.enabled }}
@@ -23,33 +22,4 @@ spec:
       {{- if $persistence.enabled }}
       fsGroup: 1000
       {{- end }}
-  {{- else }}
-  nats:
-    native:
-      {{- if $persistence.enabled }}
-      persistence:
-        accessMode: {{ $persistence.accessMode }}
-        {{- with $persistence.storageClassName }}
-        storageClassName: {{ . }}
-        {{- end }}
-        volumeSize: {{ $persistence.size }}
-      {{- end }}
-      containerTemplate:
-        resources:
-          requests:
-            cpu: 100m
-      metadata:
-        labels:
-          app: {{ include "kfp-operator.fullname" . }}-events
-      metricsContainerTemplate:
-        resources:
-          requests:
-            cpu: 100m
-      securityContext:
-        runAsUser: 1000
-        runAsNonRoot: true
-        {{- if $persistence.enabled }}
-        fsGroup: 1000
-        {{- end }}
-  {{- end }}
 {{- end -}}

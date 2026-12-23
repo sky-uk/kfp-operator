@@ -152,6 +152,11 @@ This will trigger run of `penguin-pipeline` once every hour. Note that the cron 
 If the operator has been installed with [Argo-Events](https://argoproj.github.io/argo-events/) support, we can now specify eventsources and sensors to update arbitrary Kubernetes config when a pipeline has been trained successfully.
 In this example we are updating a serving component with the location of the newly trained model. 
 
+Before applying the example, securely provision a `run-completion-nats-auth` Secret in the EventSource
+namespace with separate `username`, `password` and `ca-cert` keys from the operator EventBus credentials.
+See [Run Completion Events]({{< relref "/docs/platform-engineers/events/run-completion.md" >}}) for details and rotation
+limitations. Adjust the EventSource URL to the operator release and namespace.
+
 Create `apply-model-location.yaml`. This creates an `EventSource` and a `Sensor` as well as an `EventBus`:
 
 {{% readfile file="/includes/master/quickstart/resources/apply-model-location.yaml" code="true" lang="yaml"%}}

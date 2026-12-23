@@ -3,8 +3,8 @@ kind: EventBus
 metadata:
   name: default
 spec:
-  nats:
-    native: {}
+  jetstream:
+    version: "2.9.12"
 ---
 apiVersion: argoproj.io/v1alpha1
 kind: EventSource
@@ -15,7 +15,19 @@ spec:
     run-completion:
       jsonBody: true
       subject: events
-      url: nats://eventbus-kfp-operator-events-stan-svc.kfp-operator.svc:4222
+      url: nats://eventbus-kfp-operator-events-js-svc.kfp-operator-system.svc:4222
+      auth:
+        basic:
+          username:
+            name: run-completion-nats-auth
+            key: username
+          password:
+            name: run-completion-nats-auth
+            key: password
+      tls:
+        caCertSecret:
+          name: run-completion-nats-auth
+          key: ca-cert
 ---
 apiVersion: argoproj.io/v1alpha1
 kind: Sensor

@@ -27,15 +27,13 @@ bus='select(.kind == "EventBus" and .metadata.name == "custom-events")'
 config='select(.kind == "ConfigMap" and .metadata.name == "custom-run-completion-event-trigger") | .data."config.yaml" | from_yaml'
 deployment='select(.kind == "Deployment" and .metadata.name == "custom-run-completion-event-trigger")'
 
-render --set statusFeedback.eventBus.persistence.enabled=true
-expect "$bus | .spec.nats.native.persistence.volumeSize" '10Gi'
-expect "$bus | .spec.jetstream" 'null'
-expect "$config | .natsConfig.serverConfig.host" 'eventbus-custom-events-stan-svc'
-expect "$config | .natsConfig.auth" 'null'
-expect "$deployment | (.spec.template.spec.volumes | map(select(.name == \"nats-client-auth\" or .name == \"nats-ca\")) | length)" '0'
+render
+expect "$bus | .spec.nats" 'null'
+expect "$bus | .spec.jetstream.version" '2.9.12'
+expect "$bus | .spec.jetstream.persistence" 'null'
+expect "$bus | .spec.jetstream.securityContext.fsGroup" 'null'
 
-render --set statusFeedback.eventBus.jetstream.enabled=true \
-  --set statusFeedback.eventBus.jetstream.version=2.10.0 \
+render --set statusFeedback.eventBus.jetstream.version=2.10.0 \
   --set statusFeedback.eventBus.persistence.enabled=true \
   --set statusFeedback.eventBus.persistence.size=2Gi \
   --set statusFeedback.eventBus.persistence.storageClassName=custom-storage
@@ -52,6 +50,7 @@ expect "$deployment | .spec.template.spec.volumes[] | select(.name == \"nats-ca\
 expect "$deployment | .spec.template.spec.volumes[] | select(.name == \"nats-ca\") | .secret.items | length" '1'
 expect "$deployment | .spec.template.spec.volumes[] | select(.name == \"nats-ca\") | .secret.items[0].key" 'ca-cert'
 
-render --set statusFeedback.eventBus.jetstream.enabled=true
-expect "$bus | .spec.jetstream.persistence" 'null'
-expect "$bus | .spec.jetstream.securityContext.fsGroup" 'null'
+render --set statusFeedback.eventBus.jetstream.enabled=false
+expect "$bus | .spec.nats" 'null'
+expect "$bus | .spec.jetstream.version" '2.9.12'
+expect "$config | .natsConfig.serverConfig.host" 'eventbus-custom-events-js-svc.test-namespace.svc'

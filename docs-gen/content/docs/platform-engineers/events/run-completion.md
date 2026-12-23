@@ -42,9 +42,8 @@ The specification of the events follows [CloudEvents](https://github.com/cloudev
 ```
 
 ## Using Events
-The KFP-Operator Events system provides a [NATS Event bus](https://nats.io/) in the operator namespace to consume events from.
-To use it, users can create an Argo-Events [NATS Eventsource](https://argoproj.github.io/argo-events/eventsources/setup/nats/) as follows:
-This example uses the default NATS Streaming bus:
+The KFP Operator provides a managed JetStream EventBus in the operator namespace. To subscribe directly,
+create an Argo Events [NATS EventSource](https://argoproj.github.io/argo-events/eventsources/setup/nats/):
 
 ```yaml
 apiVersion: argoproj.io/v1alpha1
@@ -56,32 +55,46 @@ spec:
     run-completion:
       jsonBody: true
       subject: events
-      url: nats://eventbus-kfp-operator-events-stan-svc.kfp-operator.svc:4222
+      url: nats://eventbus-kfp-operator-events-js-svc.kfp-operator-system.svc:4222
+      auth:
+        basic:
+          username:
+            name: run-completion-nats-auth
+            key: username
+          password:
+            name: run-completion-nats-auth
+            key: password
+      tls:
+        caCertSecret:
+          name: run-completion-nats-auth
+          key: ca-cert
 ```
 
 ### Using JetStream
 
-To select a managed JetStream bus for run-completion events, enable both status feedback and the trigger,
-and set `statusFeedback.eventBus.jetstream.enabled: true`. Set
+Enable both status feedback and the trigger to use the operator's JetStream bus. Set
 `statusFeedback.eventBus.jetstream.version` to a version configured in the installed Argo Events controller
-(the default is `2.9.12`). The existing `statusFeedback.eventBus.persistence` settings also apply to JetStream.
+(the default is `2.9.12`). The existing `statusFeedback.eventBus.persistence` settings apply to JetStream.
 
 Argo Events creates the bus's client credentials and TLS CA in the operator namespace. The trigger mounts
 the generated client-auth Secret and only the CA certificate from the server Secret; it connects to
 `eventbus-<release>-events-js-svc.<operator-namespace>.svc:4222`. It reads those files at startup: restart
 the trigger after credentials or the CA change. Secret rotation and recovery have not yet been validated.
 
-The NATS EventSource example above is specific to the legacy bus. An EventSource subscribing directly to
-the JetStream-backed operator bus must use that bus's generated client credentials and CA and its `-js-svc`
-address. The generated `client-auth` key contains both credentials as YAML, but the NATS EventSource's
-basic-auth fields select separate Secret keys. Those values must be securely extracted and provisioned as
-separate keys for the EventSource. Kubernetes Secrets are namespace-scoped, so an EventSource in another
-namespace also needs the credentials and CA securely provisioned there. Its own EventBus, used to forward
-events to Sensors, is separate from the operator bus. This integration has not yet been validated end to end.
+An EventSource subscribing directly to the operator bus needs that bus's credentials and CA. The generated
+`client-auth` key contains both credentials as YAML, but the EventSource's basic-auth fields select separate
+Secret keys. Securely provision the example's `run-completion-nats-auth` Secret in the EventSource namespace
+with `username`, `password` and `ca-cert` keys derived from the operator bus's generated Secrets. Do not copy
+the server private key. Adjust the service address for your release and namespace, and update the derived
+Secret and restart the EventSource when the source credentials or CA change. Its own EventBus, used to forward
+events to Sensors, is separate from the operator bus. This path was validated in the sandbox with an
+authenticated EventSource and Sensor; rotation and recovery remain untested.
 
-Switching an existing bus requires a planned migration: NATS Streaming and JetStream have different
-resources and storage, and old messages are not migrated by this setting. The trigger still publishes
-Core NATS messages; selecting JetStream and PVCs alone does not guarantee durable publishing or delivery.
+Upgrading an existing installation requires a planned migration: NATS Streaming and JetStream have different
+resources and storage, and old messages are not migrated. Quiesce publishers and consumers, remove the old
+EventBus and its StatefulSet as necessary, then install the JetStream bus and update direct subscribers before
+resuming traffic. The trigger still publishes Core NATS messages; JetStream and PVCs alone do not guarantee
+durable publishing or delivery.
 
 A sensor for the pipeline `penguin-pipeline` could look as follows:
 
@@ -97,12 +110,12 @@ spec:
       eventName: run-completion
       filters:
         data:
-          - path: body.status
+          - path: body.data.status
             type: string
             comparator: "="
             value:
               - "succeeded"
-          - path: body.pipelineName
+          - path: body.data.pipelineName
             type: string
             comparator: "="
             value:
@@ -113,7 +126,7 @@ spec:
         log: {}
 ```
 
-For more information and an in-depth example, see the [Quickstart Guide](../../examples/pipeline_training/#5-optional-deploy-newly-trained-models) and [Argo-Events Documentation](https://argoproj.github.io/argo-events/).
+For more information and an in-depth example, see the [Quickstart Guide]({{< relref "/docs/ml-engineers/getting-started/tutorials/training-pipeline.md" >}}#4-optional-deploy-newly-trained-models) and [Argo-Events Documentation](https://argoproj.github.io/argo-events/).
 
 Make sure to provide an event bus for the eventsource and the sensor to connect to.
 You can define a default event bus, which does not require further configuration on either end, as follows:

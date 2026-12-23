@@ -1,0 +1,42 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+case "$1 $2" in
+  'wait --for=condition=Deployed')
+    ;;
+  'get secret')
+    case "$3" in
+      *-js-client-auth)
+        if [[ "${MOCK_BAD_AUTH:-}" == "1" ]]; then
+          auth=$(printf 'username: fake-user\n' | base64)
+        else
+          auth=$(printf 'username: fake-user\npassword: fake-pass\n' | base64)
+        fi
+        printf '{"data":{"client-auth":"%s"}}\n' "$auth"
+        ;;
+      *-js-server)
+        ca=$(printf 'fake-ca\n' | base64)
+        printf '{"data":{"ca-cert":"%s","server-key":"not-copied"}}\n' "$ca"
+        ;;
+      *) exit 1 ;;
+    esac
+    ;;
+  'create secret')
+    count=0
+    for arg in "$@"; do
+      case "$arg" in
+        --from-file=username=*) [[ "$(cat "${arg#*=username=}")" == fake-user ]]; count=$((count + 1)) ;;
+        --from-file=password=*) [[ "$(cat "${arg#*=password=}")" == fake-pass ]]; count=$((count + 1)) ;;
+        --from-file=ca-cert=*) [[ "$(cat "${arg#*=ca-cert=}")" == fake-ca ]]; count=$((count + 1)) ;;
+        --from-file=*) exit 1 ;;
+      esac
+    done
+    [[ "$count" == 3 ]]
+    touch "$MOCK_CREATED_FILE"
+    printf 'kind: Secret\n'
+    ;;
+  'apply -f')
+    if [[ "$3" == "-" ]]; then cat >/dev/null; fi
+    ;;
+  *) exit 1 ;;
+esac

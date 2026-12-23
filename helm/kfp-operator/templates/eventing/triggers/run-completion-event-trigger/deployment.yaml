@@ -35,14 +35,12 @@ spec:
           - name: config
             mountPath: /etc/run-completion-event-trigger/config.yaml
             subPath: config.yaml
-          {{- if .Values.statusFeedback.eventBus.jetstream.enabled }}
           - name: nats-client-auth
             mountPath: /etc/nats/client
             readOnly: true
           - name: nats-ca
             mountPath: /etc/nats/ca
             readOnly: true
-          {{- end }}
         livenessProbe:
           grpc:
             port: {{ .Values.runcompletionEventTrigger.server.port }}
@@ -61,7 +59,6 @@ spec:
         - name: config
           configMap:
             name: {{ include "kfp-operator.fullname" . }}-run-completion-event-trigger
-        {{- if .Values.statusFeedback.eventBus.jetstream.enabled }}
         - name: nats-client-auth
           secret:
             secretName: eventbus-{{ include "kfp-operator.fullname" . }}-events-js-client-auth
@@ -74,5 +71,4 @@ spec:
             items:
               - key: ca-cert
                 path: ca.crt
-        {{- end }}
 {{- end -}}

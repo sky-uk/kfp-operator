@@ -113,8 +113,6 @@ statusFeedback:
   enabled: false
   eventBus:
     jetstream:
-      # -- Use managed JetStream instead of NATS Streaming for the operator EventBus
-      enabled: false
       # -- NATS version configured in the Argo Events controller
       version: "2.9.12"
     persistence:
