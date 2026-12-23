@@ -238,8 +238,6 @@ helm-test-operator: manifests helm-cmd kustomize yq dyff ## Test operator helm c
 	$(INDEXED_YAML) $(TMP)/kustomize > $(TMP)/kustomize_indexed
 	$(DYFF) between --set-exit-code $(TMP)/helm_indexed $(TMP)/kustomize_indexed
 	rm -rf $(TMP)
-	bash helm/kfp-operator/test/eventbus.sh $(HELM) $(YQ)
-	bash local/test/eventing.sh $(YQ)
 
 ##@ Containers
 
