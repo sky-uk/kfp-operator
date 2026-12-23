@@ -43,12 +43,21 @@
 | `runcompletionEventTrigger.metadata` | [Object Metadata](https://kubernetes.io/docs/reference/kubernetes-api/common-definitions/object-meta/#ObjectMeta) for the run completion event trigger's pods | `{}` |
 | `runcompletionEventTrigger.metrics.port` | Port for the run completion event trigger metrics endpoint | `8081` |
 | `runcompletionEventTrigger.monitoring` | Whether monitoring resources should be created for the run completion event trigger - defaults to `false` | `false` |
+| `runcompletionEventTrigger.nats.auth.enabled` | Use the generated credentials and CA from a managed JetStream EventBus in the operator namespace | `false` |
+| `runcompletionEventTrigger.nats.auth.eventBusName` | Name of the JetStream EventBus, defaults to the operator EventBus name | `""` |
+| `runcompletionEventTrigger.nats.jetstream.enabled` | Publish with the JetStream API instead of Core NATS | `false` |
+| `runcompletionEventTrigger.nats.jetstream.maxAge` | Raw event stream retention | `"24h"` |
+| `runcompletionEventTrigger.nats.jetstream.storage` | Raw event stream storage type | `"file"` |
+| `runcompletionEventTrigger.nats.jetstream.stream` | Raw event stream name | `"run-completion-events"` |
+| `runcompletionEventTrigger.nats.server.host` | Override the NATS service hostname | `""` |
 | `runcompletionEventTrigger.nats.server.port` | Port of the NATS server the run completion event trigger connects to | `4222` |
 | `runcompletionEventTrigger.nats.subject` | NATS subject the run completion event trigger publishes events to | `"events"` |
 | `runcompletionEventTrigger.replicas` | Number of replicas for the run completion event trigger deployment | `1` |
 | `runcompletionEventTrigger.server.port` | Port for the run completion event trigger gRPC server to listen on | `50051` |
 | `statusFeedback.enabled` | Whether run completion eventing and status update feedback loop should be installed - defaults to `false` | `false` |
+| `statusFeedback.eventBus.jetstream.enabled` | Use a managed JetStream EventBus instead of NATS Streaming | `false` |
+| `statusFeedback.eventBus.jetstream.version` | NATS version mapped by the Argo Events controller | `"2.9.12"` |
 | `statusFeedback.eventBus.persistence.accessMode` | Access mode of the volumes | `"ReadWriteOnce"` |
-| `statusFeedback.eventBus.persistence.enabled` | Keep the EventBus NATS Streaming store on a PersistentVolumeClaim per pod, so it survives pod restarts - defaults to `false`, which stores it in an `emptyDir`. The EventBus StatefulSet's `volumeClaimTemplates` are immutable, so changing this on an existing installation requires deleting the StatefulSet once | `false` |
+| `statusFeedback.eventBus.persistence.enabled` | Keep the EventBus store on a PersistentVolumeClaim per pod. Changing an existing StatefulSet's volumeClaimTemplates requires recreating it. | `false` |
 | `statusFeedback.eventBus.persistence.size` | Size of each volume | `"10Gi"` |
 | `statusFeedback.eventBus.persistence.storageClassName` | StorageClass for the volumes - uses the cluster default when empty | `""` |

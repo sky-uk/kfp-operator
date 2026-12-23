@@ -227,7 +227,7 @@ endef
 endif
 
 INDEXED_YAML := $(YQ) e --no-doc '{([.metadata.name, .kind] | join("-")): .}'
-helm-test-operator: manifests helm-cmd kustomize yq dyff ## Test operator helm chart against kustomize
+helm-test-operator: manifests helm-cmd kustomize yq dyff helm-test-eventbus ## Test operator helm chart against kustomize
 	$(eval TMP := $(shell mktemp -d))
 
 	# Create yaml files with helm and kustomize.
@@ -238,6 +238,11 @@ helm-test-operator: manifests helm-cmd kustomize yq dyff ## Test operator helm c
 	$(INDEXED_YAML) $(TMP)/kustomize > $(TMP)/kustomize_indexed
 	$(DYFF) between --set-exit-code $(TMP)/helm_indexed $(TMP)/kustomize_indexed
 	rm -rf $(TMP)
+
+helm-test-eventbus: helm-cmd yq ## Test native and JetStream EventBus rendering
+	$(HELM) template kfp-operator helm/kfp-operator --set statusFeedback.enabled=true --show-only templates/eventing/public_eventbus.yaml | $(YQ) -e '.spec.nats.native != null and .spec.jetstream == null' > /dev/null
+	$(HELM) template kfp-operator helm/kfp-operator --set statusFeedback.enabled=true --set statusFeedback.eventBus.jetstream.enabled=true --show-only templates/eventing/public_eventbus.yaml | $(YQ) -e '.spec.jetstream.version == "2.9.12" and .spec.jetstream.persistence == null and .spec.nats == null' > /dev/null
+	$(HELM) template kfp-operator helm/kfp-operator --set statusFeedback.enabled=true --set statusFeedback.eventBus.jetstream.enabled=true --set statusFeedback.eventBus.persistence.enabled=true --set statusFeedback.eventBus.persistence.size=1Gi --show-only templates/eventing/public_eventbus.yaml | $(YQ) -e '.spec.jetstream.persistence.volumeSize == "1Gi" and .spec.jetstream.securityContext.fsGroup == 1000 and .spec.nats == null' > /dev/null
 
 ##@ Containers
 
