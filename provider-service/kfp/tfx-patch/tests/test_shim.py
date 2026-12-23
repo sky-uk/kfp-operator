@@ -14,6 +14,7 @@ import pytest
 
 from tfx_kfp_v2_shim import _patches, _s3_filesystem
 from tfx_kfp_v2_shim._patches import (
+    S3_ENV_VAR,
     _collect_artifact_keys,
     _delete_gcs_directory_markers,
     _patch_translate_executor_output,
@@ -22,6 +23,7 @@ from tfx_kfp_v2_shim._patches import (
     patch_entrypoint_utils,
     patch_fileio,
     patch_run_executor,
+    s3_enabled,
     s3_uri_to_local_path,
 )
 
@@ -274,27 +276,50 @@ class TestPatchParseRawArtifactDict:
         assert art.type.schema_title is None
 
 
+# ── Tests: S3 switch ─────────────────────────────────────────────────────────────────────────
+
+
+class TestS3Enabled:
+    def test_off_by_default(self):
+        assert not s3_enabled()
+
+    @pytest.mark.parametrize("value", ["1", "true", "TRUE", "True", "yes", "on", " true "])
+    def test_true_values_enable(self, monkeypatch, value):
+        monkeypatch.setenv(S3_ENV_VAR, value)
+        assert s3_enabled()
+
+    @pytest.mark.parametrize("value", ["", "0", "false", "no", "off", "enabled"])
+    def test_other_values_disable(self, monkeypatch, value):
+        monkeypatch.setenv(S3_ENV_VAR, value)
+        assert not s3_enabled()
+
+
 # ── Tests: S3 artifact paths (patch_entrypoint_utils) ────────────────────────────────────────
 
 
+def _make_entrypoint_module(translate_result=None):
+    mod = types.ModuleType("fake_entrypoint_utils")
+    mod._parse_raw_artifact = MagicMock(side_effect=lambda art, _: art.uri)
+    mod.parse_raw_artifact_dict = MagicMock(return_value={})
+    mod.translate_executor_output = MagicMock(return_value=translate_result or {})
+    patch_entrypoint_utils(mod)
+    return mod
+
+
 class TestPatchS3LocalPaths:
-    def _make_module(self, translate_result=None):
-        mod = types.ModuleType("fake_entrypoint_utils")
-        mod._parse_raw_artifact = MagicMock(side_effect=lambda art, _: art.uri)
-        mod.parse_raw_artifact_dict = MagicMock(return_value={})
-        mod.translate_executor_output = MagicMock(return_value=translate_result or {})
-        patch_entrypoint_utils(mod)
-        return mod
+    @pytest.fixture(autouse=True)
+    def s3_on(self, monkeypatch):
+        monkeypatch.setenv(S3_ENV_VAR, "true")
 
     def test_s3_uri_mapped_to_local_path_before_parse(self):
-        mod = self._make_module()
+        mod = _make_entrypoint_module()
         art = FakeArtifact(FakeTypeSchema(schema_title="tfx.Examples"), uri="s3://bucket/a/b")
 
         assert mod._parse_raw_artifact(art, {}) == "/s3/bucket/a/b"
 
     @pytest.mark.parametrize("uri", ["gs://bucket/a/b", "/local/a/b", ""])
     def test_non_s3_uri_unchanged_on_parse(self, uri):
-        mod = self._make_module()
+        mod = _make_entrypoint_module()
         art = FakeArtifact(FakeTypeSchema(schema_title="tfx.Examples"), uri=uri)
 
         assert mod._parse_raw_artifact(art, {}) == uri
@@ -303,7 +328,7 @@ class TestPatchS3LocalPaths:
         s3_art = types.SimpleNamespace(uri="/s3/bucket/a/b")
         gcs_art = types.SimpleNamespace(uri="gs://bucket/c")
         result = {"model": FakeArtifactList([s3_art]), "other": FakeArtifactList([gcs_art])}
-        mod = self._make_module(translate_result=result)
+        mod = _make_entrypoint_module(translate_result=result)
 
         assert mod.translate_executor_output({}, {}) is result
         assert s3_art.uri == "s3://bucket/a/b"
@@ -312,6 +337,24 @@ class TestPatchS3LocalPaths:
     def test_round_trip(self):
         uri = "s3://bucket/pipeline/run/component/examples"
         assert local_path_to_s3_uri(s3_uri_to_local_path(uri)) == uri
+
+
+class TestS3LocalPathsDisabled:
+    """Without TFX_KFP_V2_SHIM_S3 the executor sees the artifact URIs unchanged."""
+
+    def test_s3_uri_not_mapped_before_parse(self):
+        mod = _make_entrypoint_module()
+        art = FakeArtifact(FakeTypeSchema(schema_title="tfx.Examples"), uri="s3://bucket/a/b")
+
+        assert mod._parse_raw_artifact(art, {}) == "s3://bucket/a/b"
+
+    def test_local_path_not_mapped_back_after_translate(self):
+        local_art = types.SimpleNamespace(uri="/s3/bucket/a/b")
+        mod = _make_entrypoint_module(translate_result={"model": FakeArtifactList([local_art])})
+
+        mod.translate_executor_output({}, {})
+
+        assert local_art.uri == "/s3/bucket/a/b"
 
 
 # ── Tests: s3:// fileio plugin (patch_fileio) ────────────────────────────────────────────────
@@ -332,6 +375,7 @@ class TestPatchFileio:
         return registry
 
     def test_registers_s3_plugin_when_boto3_installed(self, registry, monkeypatch):
+        monkeypatch.setenv(S3_ENV_VAR, "true")
         monkeypatch.setattr(_patches.importlib.util, "find_spec", lambda name: object())
 
         patch_fileio(types.ModuleType("fake_fileio"))
@@ -341,7 +385,15 @@ class TestPatchFileio:
         assert plugin.SUPPORTED_SCHEMES == ["s3://"]
         assert registry.register.call_args.kwargs == {"priority": _s3_filesystem.PRIORITY}
 
+    def test_skips_registration_by_default(self, registry, monkeypatch):
+        monkeypatch.setattr(_patches.importlib.util, "find_spec", lambda name: object())
+
+        patch_fileio(types.ModuleType("fake_fileio"))
+
+        registry.register.assert_not_called()
+
     def test_skips_registration_without_boto3(self, registry, monkeypatch):
+        monkeypatch.setenv(S3_ENV_VAR, "true")
         monkeypatch.setattr(_patches.importlib.util, "find_spec", lambda name: None)
 
         patch_fileio(types.ModuleType("fake_fileio"))
