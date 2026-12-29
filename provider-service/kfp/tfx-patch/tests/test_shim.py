@@ -22,6 +22,7 @@ from tfx_kfp_v2_shim._patches import (
     patch_entrypoint_utils,
     patch_fileio,
     patch_run_executor,
+    s3_shim_needed,
     s3_uri_to_local_path,
 )
 
@@ -274,27 +275,76 @@ class TestPatchParseRawArtifactDict:
         assert art.type.schema_title is None
 
 
+# ── Tests: detecting whether TensorFlow can open s3:// ───────────────────────────────────────
+
+
+class FakeUnimplementedError(Exception):
+    pass
+
+
+def _exists_raising(exc):
+    def exists(path):
+        raise exc
+
+    return exists
+
+
+class TestS3ShimNeeded:
+    @pytest.fixture
+    def install_tensorflow(self, monkeypatch):
+        """Return a function that installs a fake ``tensorflow`` whose ``gfile.exists`` is the given callable."""
+
+        def install(exists):
+            tf = types.SimpleNamespace(
+                io=types.SimpleNamespace(gfile=types.SimpleNamespace(exists=exists)),
+                errors=types.SimpleNamespace(UnimplementedError=FakeUnimplementedError),
+            )
+            monkeypatch.setitem(sys.modules, "tensorflow", tf)
+
+        s3_shim_needed.cache_clear()
+        yield install
+        s3_shim_needed.cache_clear()
+
+    @pytest.mark.parametrize(
+        ("exists", "needed"),
+        [
+            pytest.param(_exists_raising(FakeUnimplementedError()), True, id="no-s3-filesystem"),
+            pytest.param(_exists_raising(ValueError("no bucket name")), False, id="s3-filesystem-rejects-path"),
+            pytest.param(lambda path: False, False, id="s3-filesystem-answers"),
+        ],
+    )
+    def test_probe_result(self, install_tensorflow, exists, needed):
+        install_tensorflow(exists)
+        assert s3_shim_needed() is needed
+
+    @pytest.mark.usefixtures("install_tensorflow")
+    def test_needed_without_tensorflow(self, monkeypatch):
+        monkeypatch.setitem(sys.modules, "tensorflow", None)
+        assert s3_shim_needed()
+
+
 # ── Tests: S3 artifact paths (patch_entrypoint_utils) ────────────────────────────────────────
 
 
-class TestPatchS3LocalPaths:
-    def _make_module(self, translate_result=None):
-        mod = types.ModuleType("fake_entrypoint_utils")
-        mod._parse_raw_artifact = MagicMock(side_effect=lambda art, _: art.uri)
-        mod.parse_raw_artifact_dict = MagicMock(return_value={})
-        mod.translate_executor_output = MagicMock(return_value=translate_result or {})
-        patch_entrypoint_utils(mod)
-        return mod
+def _make_entrypoint_module(translate_result=None):
+    mod = types.ModuleType("fake_entrypoint_utils")
+    mod._parse_raw_artifact = MagicMock(side_effect=lambda art, _: art.uri)
+    mod.parse_raw_artifact_dict = MagicMock(return_value={})
+    mod.translate_executor_output = MagicMock(return_value=translate_result or {})
+    patch_entrypoint_utils(mod)
+    return mod
 
+
+class TestPatchS3LocalPaths:
     def test_s3_uri_mapped_to_local_path_before_parse(self):
-        mod = self._make_module()
+        mod = _make_entrypoint_module()
         art = FakeArtifact(FakeTypeSchema(schema_title="tfx.Examples"), uri="s3://bucket/a/b")
 
         assert mod._parse_raw_artifact(art, {}) == "/s3/bucket/a/b"
 
     @pytest.mark.parametrize("uri", ["gs://bucket/a/b", "/local/a/b", ""])
     def test_non_s3_uri_unchanged_on_parse(self, uri):
-        mod = self._make_module()
+        mod = _make_entrypoint_module()
         art = FakeArtifact(FakeTypeSchema(schema_title="tfx.Examples"), uri=uri)
 
         assert mod._parse_raw_artifact(art, {}) == uri
@@ -303,7 +353,7 @@ class TestPatchS3LocalPaths:
         s3_art = types.SimpleNamespace(uri="/s3/bucket/a/b")
         gcs_art = types.SimpleNamespace(uri="gs://bucket/c")
         result = {"model": FakeArtifactList([s3_art]), "other": FakeArtifactList([gcs_art])}
-        mod = self._make_module(translate_result=result)
+        mod = _make_entrypoint_module(translate_result=result)
 
         assert mod.translate_executor_output({}, {}) is result
         assert s3_art.uri == "s3://bucket/a/b"
@@ -312,6 +362,25 @@ class TestPatchS3LocalPaths:
     def test_round_trip(self):
         uri = "s3://bucket/pipeline/run/component/examples"
         assert local_path_to_s3_uri(s3_uri_to_local_path(uri)) == uri
+
+
+@pytest.mark.usefixtures("tensorflow_opens_s3")
+class TestS3LocalPathsWhenTensorFlowOpensS3:
+    """The executor sees the artifact URIs unchanged."""
+
+    def test_s3_uri_not_mapped_before_parse(self):
+        mod = _make_entrypoint_module()
+        art = FakeArtifact(FakeTypeSchema(schema_title="tfx.Examples"), uri="s3://bucket/a/b")
+
+        assert mod._parse_raw_artifact(art, {}) == "s3://bucket/a/b"
+
+    def test_local_path_not_mapped_back_after_translate(self):
+        local_art = types.SimpleNamespace(uri="/s3/bucket/a/b")
+        mod = _make_entrypoint_module(translate_result={"model": FakeArtifactList([local_art])})
+
+        mod.translate_executor_output({}, {})
+
+        assert local_art.uri == "/s3/bucket/a/b"
 
 
 # ── Tests: s3:// fileio plugin (patch_fileio) ────────────────────────────────────────────────
@@ -340,6 +409,14 @@ class TestPatchFileio:
         plugin = registry.register.call_args.args[0]
         assert plugin.SUPPORTED_SCHEMES == ["s3://"]
         assert registry.register.call_args.kwargs == {"priority": _s3_filesystem.PRIORITY}
+
+    @pytest.mark.usefixtures("tensorflow_opens_s3")
+    def test_skips_registration_when_tensorflow_opens_s3(self, registry, monkeypatch):
+        monkeypatch.setattr(_patches.importlib.util, "find_spec", lambda name: object())
+
+        patch_fileio(types.ModuleType("fake_fileio"))
+
+        registry.register.assert_not_called()
 
     def test_skips_registration_without_boto3(self, registry, monkeypatch):
         monkeypatch.setattr(_patches.importlib.util, "find_spec", lambda name: None)
