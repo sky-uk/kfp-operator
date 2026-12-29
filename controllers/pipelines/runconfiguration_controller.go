@@ -51,6 +51,7 @@ func NewRunConfigurationReconciler(ec K8sExecutionContext) *RunConfigurationReco
 //+kubebuilder:rbac:groups=pipelines.kubeflow.org,resources=runconfigurations/status,verbs=get;update;patch
 //+kubebuilder:rbac:groups=pipelines.kubeflow.org,resources=runconfigurations/finalizers,verbs=update
 //+kubebuilder:rbac:groups="",resources=events,verbs=create;patch
+//+kubebuilder:rbac:groups=events.k8s.io,resources=events,verbs=create;patch;update
 //+kubebuilder:rbac:groups=pipelines.kubeflow.org,resources=pipelines,verbs=get;list;watch
 //+kubebuilder:rbac:groups=pipelines.kubeflow.org,resources=runschedules,verbs=get;list;watch;create;update;patch;delete
 //+kubebuilder:rbac:groups=pipelines.kubeflow.org,resources=runschedules/status,verbs=get;update;patch
@@ -82,7 +83,15 @@ func (r *RunConfigurationReconciler) Reconcile(ctx context.Context, req ctrl.Req
 			string(apis.Failed),
 			StateHandlerConstants.ProviderChangedError,
 		)
-		r.EC.Recorder.Event(runConfiguration, EventTypes.Warning, EventReasons.SyncFailed, message)
+		r.EC.Recorder.Eventf(
+			runConfiguration,
+			nil,
+			EventTypes.Warning,
+			EventReasons.SyncFailed,
+			EventActions.ValidatingProvider,
+			"%s",
+			message,
+		)
 
 		return ctrl.Result{}, r.EC.Client.Status().Update(ctx, runConfiguration)
 	}
@@ -118,8 +127,10 @@ func (r *RunConfigurationReconciler) Reconcile(ctx context.Context, req ctrl.Req
 	} else {
 		r.EC.Recorder.Eventf(
 			runConfiguration,
+			nil,
 			EventTypes.Normal,
 			EventReasons.Synced,
+			EventActions.ResolvingParameters,
 			"Unable to resolve parameters: %v",
 			err,
 		)

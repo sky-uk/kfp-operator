@@ -13,7 +13,7 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/fields"
 	"k8s.io/apimachinery/pkg/types"
-	"k8s.io/client-go/tools/record"
+	"k8s.io/client-go/tools/events"
 	"sigs.k8s.io/controller-runtime/pkg/reconcile"
 
 	pipelineshub "github.com/sky-uk/kfp-operator/apis/pipelines/hub"
@@ -65,6 +65,7 @@ func NewRunReconciler(
 //+kubebuilder:rbac:groups=pipelines.kubeflow.org,resources=runs/status,verbs=get;update;patch
 //+kubebuilder:rbac:groups=pipelines.kubeflow.org,resources=runs/finalizers,verbs=update
 //+kubebuilder:rbac:groups="",resources=events,verbs=create;patch
+//+kubebuilder:rbac:groups=events.k8s.io,resources=events,verbs=create;patch;update
 //+kubebuilder:rbac:groups=pipelines.kubeflow.org,resources=pipelines,verbs=get;list;watch
 
 func (r *RunReconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Result, error) {
@@ -254,14 +255,16 @@ func (r *RunReconciler) SetupWithManager(mgr ctrl.Manager) error {
 
 func RecordUnresolvedOptParams(
 	resource client.Object,
-	recorder record.EventRecorder,
+	recorder events.EventRecorder,
 	params []pipelineshub.Parameter,
 ) {
 	for _, p := range params {
 		recorder.Eventf(
 			resource,
+			nil,
 			EventTypes.Normal,
 			EventReasons.Synced,
+			EventActions.ResolvingParameters,
 			"Unable to resolve parameter '%s', but skipping as it is marked as optional.",
 			p.Name,
 		)
