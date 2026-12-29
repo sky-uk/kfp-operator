@@ -14,7 +14,6 @@ import pytest
 
 from tfx_kfp_v2_shim import _patches, _s3_filesystem
 from tfx_kfp_v2_shim._patches import (
-    S3_ENV_VAR,
     _collect_artifact_keys,
     _delete_gcs_directory_markers,
     _patch_translate_executor_output,
@@ -23,7 +22,7 @@ from tfx_kfp_v2_shim._patches import (
     patch_entrypoint_utils,
     patch_fileio,
     patch_run_executor,
-    s3_enabled,
+    s3_shim_needed,
     s3_uri_to_local_path,
 )
 
@@ -276,22 +275,52 @@ class TestPatchParseRawArtifactDict:
         assert art.type.schema_title is None
 
 
-# ── Tests: S3 switch ─────────────────────────────────────────────────────────────────────────
+# ── Tests: detecting whether TensorFlow can open s3:// ───────────────────────────────────────
 
 
-class TestS3Enabled:
-    def test_off_by_default(self):
-        assert not s3_enabled()
+class FakeUnimplementedError(Exception):
+    pass
 
-    @pytest.mark.parametrize("value", ["1", "true", "TRUE", "True", "yes", "on", " true "])
-    def test_true_values_enable(self, monkeypatch, value):
-        monkeypatch.setenv(S3_ENV_VAR, value)
-        assert s3_enabled()
 
-    @pytest.mark.parametrize("value", ["", "0", "false", "no", "off", "enabled"])
-    def test_other_values_disable(self, monkeypatch, value):
-        monkeypatch.setenv(S3_ENV_VAR, value)
-        assert not s3_enabled()
+def _exists_raising(exc):
+    def exists(path):
+        raise exc
+
+    return exists
+
+
+class TestS3ShimNeeded:
+    @pytest.fixture
+    def install_tensorflow(self, monkeypatch):
+        """Return a function that installs a fake ``tensorflow`` whose ``gfile.exists`` is the given callable."""
+
+        def install(exists):
+            tf = types.SimpleNamespace(
+                io=types.SimpleNamespace(gfile=types.SimpleNamespace(exists=exists)),
+                errors=types.SimpleNamespace(UnimplementedError=FakeUnimplementedError),
+            )
+            monkeypatch.setitem(sys.modules, "tensorflow", tf)
+
+        s3_shim_needed.cache_clear()
+        yield install
+        s3_shim_needed.cache_clear()
+
+    @pytest.mark.parametrize(
+        ("exists", "needed"),
+        [
+            pytest.param(_exists_raising(FakeUnimplementedError()), True, id="no-s3-filesystem"),
+            pytest.param(_exists_raising(ValueError("no bucket name")), False, id="s3-filesystem-rejects-path"),
+            pytest.param(lambda path: False, False, id="s3-filesystem-answers"),
+        ],
+    )
+    def test_probe_result(self, install_tensorflow, exists, needed):
+        install_tensorflow(exists)
+        assert s3_shim_needed() is needed
+
+    @pytest.mark.usefixtures("install_tensorflow")
+    def test_needed_without_tensorflow(self, monkeypatch):
+        monkeypatch.setitem(sys.modules, "tensorflow", None)
+        assert s3_shim_needed()
 
 
 # ── Tests: S3 artifact paths (patch_entrypoint_utils) ────────────────────────────────────────
@@ -307,10 +336,6 @@ def _make_entrypoint_module(translate_result=None):
 
 
 class TestPatchS3LocalPaths:
-    @pytest.fixture(autouse=True)
-    def s3_on(self, monkeypatch):
-        monkeypatch.setenv(S3_ENV_VAR, "true")
-
     def test_s3_uri_mapped_to_local_path_before_parse(self):
         mod = _make_entrypoint_module()
         art = FakeArtifact(FakeTypeSchema(schema_title="tfx.Examples"), uri="s3://bucket/a/b")
@@ -339,8 +364,9 @@ class TestPatchS3LocalPaths:
         assert local_path_to_s3_uri(s3_uri_to_local_path(uri)) == uri
 
 
-class TestS3LocalPathsDisabled:
-    """Without TFX_KFP_V2_SHIM_S3 the executor sees the artifact URIs unchanged."""
+@pytest.mark.usefixtures("tensorflow_opens_s3")
+class TestS3LocalPathsWhenTensorFlowOpensS3:
+    """The executor sees the artifact URIs unchanged."""
 
     def test_s3_uri_not_mapped_before_parse(self):
         mod = _make_entrypoint_module()
@@ -375,7 +401,6 @@ class TestPatchFileio:
         return registry
 
     def test_registers_s3_plugin_when_boto3_installed(self, registry, monkeypatch):
-        monkeypatch.setenv(S3_ENV_VAR, "true")
         monkeypatch.setattr(_patches.importlib.util, "find_spec", lambda name: object())
 
         patch_fileio(types.ModuleType("fake_fileio"))
@@ -385,7 +410,8 @@ class TestPatchFileio:
         assert plugin.SUPPORTED_SCHEMES == ["s3://"]
         assert registry.register.call_args.kwargs == {"priority": _s3_filesystem.PRIORITY}
 
-    def test_skips_registration_by_default(self, registry, monkeypatch):
+    @pytest.mark.usefixtures("tensorflow_opens_s3")
+    def test_skips_registration_when_tensorflow_opens_s3(self, registry, monkeypatch):
         monkeypatch.setattr(_patches.importlib.util, "find_spec", lambda name: object())
 
         patch_fileio(types.ModuleType("fake_fileio"))
@@ -393,7 +419,6 @@ class TestPatchFileio:
         registry.register.assert_not_called()
 
     def test_skips_registration_without_boto3(self, registry, monkeypatch):
-        monkeypatch.setenv(S3_ENV_VAR, "true")
         monkeypatch.setattr(_patches.importlib.util, "find_spec", lambda name: None)
 
         patch_fileio(types.ModuleType("fake_fileio"))

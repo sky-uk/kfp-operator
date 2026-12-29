@@ -21,10 +21,6 @@ log = logging.getLogger(__name__)
 S3_SCHEME = "s3://"
 LAUNCHER_S3_ROOT = "/s3/"
 
-# Set to a true value to enable the S3 patches (artifact path mapping and the boto3 fileio plugin).
-S3_ENV_VAR = "TFX_KFP_V2_SHIM_S3"
-_TRUE_VALUES = frozenset({"1", "true", "yes", "on"})
-
 
 # TFX 1.15 removed simple_artifacts.File but artifact.Artifact can't be
 # instantiated without TYPE_NAME. This lazy subclass fills the gap.
@@ -134,21 +130,20 @@ def patch_entrypoint_utils(mod: ModuleType) -> None:
 #           and uploads outputs from there. Give the executor those local
 #           paths and map them back to s3:// in the executor output, so MLMD
 #           records the real URIs.
-# Opt-in:  Only applied when TFX_KFP_V2_SHIM_S3 is true.
+# Applies only when TensorFlow cannot open s3:// (see s3_shim_needed).
 
 
 def _patch_parse_raw_artifact(mod: ModuleType) -> None:
     """Wrap _parse_raw_artifact: infer types from keys, backfill empty instance_schema
-    and, when S3 support is enabled, map s3:// URIs to the launcher's local paths."""
+    and map s3:// URIs to the launcher's local paths."""
     import yaml
 
     original = mod._parse_raw_artifact
-    s3 = s3_enabled()
 
     @functools.wraps(original)
     def _patched(artifact_pb, name_from_id):
         uri = getattr(artifact_pb, "uri", "")
-        if s3 and uri and uri.startswith(S3_SCHEME):
+        if uri and uri.startswith(S3_SCHEME) and s3_shim_needed():
             artifact_pb.uri = s3_uri_to_local_path(uri)
 
         type_schema = artifact_pb.type
@@ -228,9 +223,8 @@ def _patch_parse_raw_artifact_dict(mod: ModuleType) -> None:
 
 def _patch_translate_executor_output(mod: ModuleType) -> None:
     """Wrap translate_executor_output: delete GCS directory markers from outputs
-    and, when S3 support is enabled, map the launcher's local S3 paths back to s3:// URIs."""
+    and map the launcher's local S3 paths back to s3:// URIs."""
     original = mod.translate_executor_output
-    s3 = s3_enabled()
 
     @functools.cache
     def _get_client() -> storage.Client:
@@ -247,7 +241,7 @@ def _patch_translate_executor_output(mod: ModuleType) -> None:
         result = original(output_dict, name_from_id)
         for artifact_list in result.values():
             for art in artifact_list.artifacts:
-                if s3 and art.uri and art.uri.startswith(LAUNCHER_S3_ROOT):
+                if art.uri and art.uri.startswith(LAUNCHER_S3_ROOT) and s3_shim_needed():
                     art.uri = local_path_to_s3_uri(art.uri)
         return result
 
@@ -314,13 +308,13 @@ def patch_run_executor(mod: ModuleType) -> None:
 #          passes s3:// to TensorFlow (unusable on TensorFlow 2.18+).
 # Solution: Register a boto3-backed s3:// plugin with priority over the
 #           TensorFlow one. Skipped if boto3 is not installed.
-# Opt-in:  Only applied when TFX_KFP_V2_SHIM_S3 is true.
+# Applies only when TensorFlow cannot open s3:// (see s3_shim_needed).
 
 
 def patch_fileio(mod: ModuleType) -> None:
-    """Register the boto3-backed s3:// filesystem with TFX fileio, when S3 support is enabled."""
-    if not s3_enabled():
-        log.info("S3 patches are off; s3:// fileio plugin not registered")
+    """Register the boto3-backed s3:// filesystem with TFX fileio."""
+    if not s3_shim_needed():
+        log.info("TensorFlow can open s3://; s3:// fileio plugin not registered")
         return
 
     if importlib.util.find_spec("boto3") is None:
@@ -341,9 +335,23 @@ def patch_fileio(mod: ModuleType) -> None:
 # ── Helpers ──────────────────────────────────────────────────────────────
 
 
-def s3_enabled() -> bool:
-    """Return whether the S3 patches are enabled: ``TFX_KFP_V2_SHIM_S3`` is 1, true, yes or on."""
-    return os.environ.get(S3_ENV_VAR, "").strip().lower() in _TRUE_VALUES
+@functools.cache
+def s3_shim_needed() -> bool:
+    """Return True unless TensorFlow can open ``s3://``, for example through a filesystem plugin.
+
+    Without an S3 filesystem, ``tf.io.gfile.exists("s3://")`` raises ``UnimplementedError``.
+    """
+    try:
+        import tensorflow as tf
+    except ImportError:
+        return True
+    try:
+        tf.io.gfile.exists(S3_SCHEME)
+    except tf.errors.UnimplementedError:
+        return True
+    except Exception:  # any other error: an S3 filesystem handled the call
+        return False
+    return False
 
 
 def s3_uri_to_local_path(uri: str) -> str:

@@ -2,10 +2,16 @@
 
 import pytest
 
-from tfx_kfp_v2_shim._patches import S3_ENV_VAR
+from tfx_kfp_v2_shim import _patches
 
 
 @pytest.fixture(autouse=True)
-def s3_disabled_by_default(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Start every test with the S3 patches off, whatever the caller's environment sets."""
-    monkeypatch.delenv(S3_ENV_VAR, raising=False)
+def tensorflow_cannot_open_s3(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Make ``s3_shim_needed`` return True. Tests that need the real probe import it directly."""
+    monkeypatch.setattr(_patches, "s3_shim_needed", lambda: True)
+
+
+@pytest.fixture
+def tensorflow_opens_s3(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Make ``s3_shim_needed`` return False."""
+    monkeypatch.setattr(_patches, "s3_shim_needed", lambda: False)
